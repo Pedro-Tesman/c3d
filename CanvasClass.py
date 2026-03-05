@@ -24,11 +24,9 @@ class Canvas(tk.Canvas):
         for order in orders:
             positions = []
             for pointIndex in order[1].pontos:
-                if order[1].inColor == 'blue': print((1-formas[order[0]].allPontos[pointIndex].x)*500, (1-formas[order[0]].allPontos[pointIndex].y)*500)
                 positions.append((1-formas[order[0]].allPontos[pointIndex].x)*500)
                 positions.append((1-formas[order[0]].allPontos[pointIndex].y)*500)
             self.create_polygon(*positions, fill=order[1].inColor, outline=order[1].outColor)
-            if order[1].inColor == 'blue': print("\n")
 
         # for forma in formas: 
         #     if type(forma) == Linha2D: 
@@ -74,19 +72,18 @@ class Receptor():
 
     def worldToScreenRender(self):
         global tmt
-        objectsPerçues = []
+        objetosVistos = []
         for object in self.esp.objetos:
             for vértice in object.allPontos:
                 if Polígono3D.estáEmÁrea(self.view, vértice):
-                    objectsPerçues.append(object)
+                    objetosVistos.append(object)
                     break
         objects2D = []
-        for object in objectsPerçues:
+        for object in objetosVistos:
             poli = Polígono2D()
             objects2D.append(poli)
             for vértice in object.allPontos:
                 posRelV = rel3(self.pos, self.dir.x,self.dir.y,self.dir.z, vértice)
-                print(posRelV)
                 posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
                 poli.vértices.append(posiçãoRel)
 
@@ -98,7 +95,6 @@ class Receptor():
                 order.distance = média.distância(self.pos)
 
             poli.renderOrders = object.renderOrders
-        print("____________________\n")
         return objects2D
 
     @property

@@ -160,11 +160,11 @@ class Polígono2D(Forma2D):
             allX.append(vértice.x)
             allY.append(vértice.y)
 
-        Xm = menor(*allX)
-        Ym = menor(*allY)
+        Xm = min(*allX)
+        Ym = min(*allY)
 
-        XM = maior(*allX)
-        YM = maior(*allY)
+        XM = max(*allX)
+        YM = max(*allY)
 
         if ponto.x > Xm and ponto.x < XM and ponto.y > Ym and ponto.y < YM:
             return True
@@ -303,13 +303,13 @@ class Polígono3D(Forma3D):
             allY.append(vértice.y)
             allZ.append(vértice.z)
 
-        Xm = menor(*allX)
-        Ym = menor(*allY)
-        Zm = menor(*allZ)
+        Xm = min(*allX)
+        Ym = min(*allY)
+        Zm = min(*allZ)
 
-        XM = maior(*allX)
-        YM = maior(*allY)
-        ZM = maior(*allZ)
+        XM = max(*allX)
+        YM = max(*allY)
+        ZM = max(*allZ)
 
         if ponto.x > Xm and ponto.x < XM and ponto.y > Ym and ponto.y < YM and ponto.z > Zm and ponto.z < ZM:
             return True
@@ -331,22 +331,9 @@ class Polígono3D(Forma3D):
 def rel2(pA, A, pB): 
     return Ponto2D((pB.x - pA.x) * (math.cos(A)) + (pB.y - pA.y) * (math.sin(A)), (pB.y - pA.y) * (math.cos(A)) - (pB.x - pA.x) * (math.sin(A)))
 
-# x = Ponto2D(1, 1)
-# y = Ponto2D(1, 1)
-
-# print(rel2(x, math.pi*1/4, y))
-
 def rel3(pA, A,B,C, pB): 
     return Ponto3D(
         (pB.x - pA.x) * (math.sin(A+(math.pi/2)-B)) - (pB.y - pA.y) * (math.sin(B-A)), # \c
         (pB.y - pA.y) * (math.sin(B+(math.pi/2)-C)) - (pB.z - pA.z) * (math.sin(C-B)), # \a
         (pB.z - pA.z) * (math.sin(C+(math.pi/2)-A)) - (pB.x - pA.x) * (math.sin(A-C)), # \b
         )
-
-# A -> X - Z # B -> X - Y # C -> Y - Z #
-
-# a = Ponto3D(1, 1, 1)
-# b = Ponto3D(2, 2, 2)
-
-# print(rel3(a, 0,math.pi*2/4,0, b))
-

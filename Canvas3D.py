@@ -103,23 +103,9 @@ def nextFrame(arg):
     if arg.char == 'e':
         r.pos += Ponto3D(0,-0.1,0)
 
-    if arg.char == 'z':
-        r.dir += Ponto3D(math.pi/12,0,0)
-    if arg.char == 'x':
-        r.dir += Ponto3D(-math.pi/12,0,0)
-    # if arg.char == 'c':
-    #     r.dir += Ponto3D(0,math.pi/12,0)
-    # if arg.char == 'v':
-    #     r.dir += Ponto3D(0,-math.pi/12,0)
-    # if arg.char == 'b':
-    #     r.dir += Ponto3D(0,0,math.pi/12)
-    # if arg.char == 'n':
-    #     r.dir += Ponto3D(0,0,-math.pi/12)
-
     c.delete(*c.find_all())
-    if r.worldToScreenRender() == []: print(None); return
+    if r.worldToScreenRender() == []: print("Nenhum objeto em campo de visão!"); return
     c.drawn(r.worldToScreenRender())
-    print(r.dir)
 
 app.bind_all("w",func=nextFrame)
 app.bind_all("a",func=nextFrame)
@@ -127,13 +113,5 @@ app.bind_all("s",func=nextFrame)
 app.bind_all("d",func=nextFrame)
 app.bind_all("q",func=nextFrame)
 app.bind_all("e",func=nextFrame)
-app.bind_all("z",func=nextFrame)
-app.bind_all("x",func=nextFrame)
-app.bind_all("c",func=nextFrame)
-app.bind_all("v",func=nextFrame)
-app.bind_all("b",func=nextFrame)
-app.bind_all("n",func=nextFrame)
-
-
 
 tk.mainloop()
