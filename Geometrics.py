@@ -84,7 +84,7 @@ class Linha2D(Forma2D):
             if type(ponto) != Ponto2D:
                 raise TypeError("Argumento pontos espera apenas Ponto2Ds")
 
-        self.__pontos = pontos
+        self.__pontos = list(pontos)
 
     @property
     def pontos(self) -> Ponto2D:

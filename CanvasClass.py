@@ -66,7 +66,11 @@ class Canvas(tk.Canvas):
             for ponto in forma.allPontos:
                 positions.append((1-ponto.x)*500)
                 positions.append((1-ponto.y)*500)
-            self.create_polygon(*positions)
+            
+            if type(forma) == Linha2D: 
+                self.create_line(*positions)
+            elif type(forma) == Polígono2D:
+                self.create_polygon(*positions)
 
         # for forma in formas: 
         #     if type(forma) == Linha2D: 
@@ -122,11 +126,16 @@ class Receptor():
 
         objects2D = [] # lista de tupla (forma2D, distância), ordenada no final 
         for object in objetosVistos:
-            poli = Polígono2D()
+            if type(object.forma) == Polígono3D: poli = Polígono2D()
+            elif type(object.forma) == Linha3D: poli = Linha2D()
+            else: 
+                print(f"AVISO: tipo {type(object.forma)} desconhecido, ignorando")
+                continue
+
             for vértice in object.forma.allPontos:
                 posRelV = rel3(self.pos, self.dir.x,self.dir.y,self.dir.z, vértice)
                 posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
-                poli.vértices.append(posiçãoRel)
+                poli.allPontos.append(posiçãoRel)
 
             média = Ponto3D(0,0,0)
             for ponto in object.forma.allPontos:
