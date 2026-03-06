@@ -72,21 +72,6 @@ class Canvas(tk.Canvas):
             elif type(forma) == Polígono2D:
                 self.create_polygon(*positions)
 
-        # for forma in formas: 
-        #     if type(forma) == Linha2D: 
-        #         positions = []
-        #         for pos in forma.allPontos:
-        #             positions.append(pos.x*500)
-        #             positions.append(pos.y*500)
-        #         self.create_line(*positions, fill='red')
-        #     elif type(forma) == Polígono2D:
-        #         positions = []
-        #         for pointIndex in forma.pontos:
-        #             positions.append((1-forma.allPontos[pointIndex].x)*500)
-        #             positions.append((1-forma.allPontos[pointIndex].y)*500)
-        #         self.create_polygon(*positions, fill=forma.inColor, outline=forma.outColor)
-        #     else: raise TypeError("Argumento forma espera Linha2D ou Polígono2D")
-
 class Espaço():
     def __init__(self):
         self.__objetos = []

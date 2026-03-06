@@ -42,9 +42,6 @@ e.addObjeto(obj)
 e.addObjeto(obj1)
 e.addObjeto(obj2)
 e.addObjeto(obj3)
-print(obj.forma)
-
-
 
 c.drawn(r.worldToScreenRender())
 
