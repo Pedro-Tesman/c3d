@@ -5,7 +5,7 @@ app = tk.Tk()
 
 c = Canvas(app)
 e = Espaço()
-r = Receptor(Ponto3D(0,0,-6),Ponto3D(0,0,0), e,0.5,300,0.5)
+r = Receptor(Ponto3D(0,0,-6),Ponto3D(0,0,0), e,5,300,0.5)
 
 quadrado_impossivel = Polígono3D(
             Ponto3D(-2,-2, 0),
@@ -13,9 +13,30 @@ quadrado_impossivel = Polígono3D(
             Ponto3D(2,2, 0),
             Ponto3D(2,-2, 0),
             )
-obj = Objeto(quadrado_impossivel, Ponto3D.zero(), Ponto3D.zero(), Ponto3D.one())
+quase_pentagono = Polígono3D(
+            Ponto3D(-1,-1, 0),
+            Ponto3D(-2,2, 0),
+            Ponto3D(0,4, 0),
+            Ponto3D(2,2, 0),
+            Ponto3D(1,-1, 0),
+            )
+triangulo_isoceles = Polígono3D(
+            Ponto3D(-1, 0, 0),
+            Ponto3D(1, 0, 0),
+            Ponto3D(1, 1, 0),
+            )
+
+
+obj = Objeto(quadrado_impossivel, Ponto3D(2,2,2), Ponto3D.zero(), Ponto3D.one())
+obj1 = Objeto(quase_pentagono, Ponto3D.zero(), Ponto3D.zero(), Ponto3D.one())
+obj2 = Objeto(triangulo_isoceles, Ponto3D.one()*7, Ponto3D.zero(), Ponto3D(2,1,1))
 e.addObjeto(obj)
+e.addObjeto(obj1)
+e.addObjeto(obj2)
 print(obj.forma)
+
+
+
 c.drawn(r.worldToScreenRender())
 
 def nextFrame(arg):

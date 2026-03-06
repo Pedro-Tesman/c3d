@@ -14,13 +14,14 @@ class Objeto():
         self.__posicao = posicao
         self.__rotacao = rotacao
         self.__escala = escala
-    
+
     @property
     def forma(self):
         forma_ = copy.deepcopy(self.__forma)
         for vertice in forma_.allPontos:
-            vertice += self.posicao
-            vertice *= self.rotacao
+            nvertice = (self.posicao + vertice) * self.escala
+            vertice.x, vertice.y, vertice.z = (nvertice.x, nvertice.y, nvertice.z)
+        print(forma_.allPontos[0].x,forma_.allPontos[0].y,forma_.allPontos[0].z,)
         return forma_
 
     @forma.setter
