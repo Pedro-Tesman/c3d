@@ -2,58 +2,6 @@ from Basics import *
 from typing import *
 from abc import *
 
-class RenderOrder():
-    def __init__(self, *pontos:int, distance:float=None, inColor:str='white', outColor:str='black'):
-        for ponto in pontos:
-            if type(ponto) != int:
-                raise TypeError("Pontos contém elementos não int")
-            if ponto < 0:
-                raise TypeError("Pontos contém elementos menores que zero")
-
-        if type(distance) != float and type(distance) != int and type(distance) != type(None): raise TypeError()
-        if type(inColor) != str: raise TypeError()
-        if type(outColor) != str: raise TypeError()
-
-        self.__pontos = list(pontos)
-        self.__distances = 0
-        self.__inColor = inColor
-        self.__outColor = outColor
-
-    @property
-    def pontos(self): return self.__pontos
-    @pontos.setter
-    def pontos(self, value:list):
-        if type(value) != list: raise TypeError("Valor não é uma lista")
-        for ponto in value:
-            if type(ponto) != int:
-                raise TypeError("Value contém elementos não int")
-            if ponto < 0:
-                raise TypeError("Value contém elementos menores que zero")
-        self.__pontos = value
-
-    @property
-    def distance(self): return self.__distance
-    @distance.setter
-    def distance(self, value):
-        if type(value) != float and type(value) != int: raise TypeError()
-        self.__distance = value
-
-    @property
-    def inColor(self): return self.__inColor
-    @inColor.setter
-    def inColor(self, value:list):
-        if type(value) != str: raise TypeError()
-        self.__inColor = value
-
-    @property
-    def outColor(self): return self.__outColor
-    @outColor.setter
-    def outColor(self, value:list):
-        if type(value) != str: raise TypeError()
-        self.__outColor = value
-
-###################################################################################
-
 class Ponto2D():
     def __init__(self, x:float, y:float) -> None:
         if not (type(x) == float or type(x) == int):
@@ -111,10 +59,21 @@ class Ponto2D():
         if not (type(value) == float or type(value) == int):
             raise TypeError("value is not float nor int")
         self.__y = value
+    
+    @classmethod
+    @property
+    def zero(cls) -> Ponto2D:
+        "Ponto zerado (0,0)"
+        return Ponto2D(0,0)
+
+    @classmethod
+    @property
+    def one(cls) -> Ponto2D:
+        "Ponto com uns (1,1)"
+        return Ponto2D(1,1)
 
 class Forma2D(ABC):
     def __init__(self): ...
-
     @property
     @abstractmethod
     def allPontos() -> List[Ponto2D]: ...
@@ -136,18 +95,10 @@ class Linha2D(Forma2D):
         return self.__pontos
 
 class Polígono2D(Forma2D):
-    def __init__(self, *pontos, renderOrders:list[RenderOrder]=None):
+    def __init__(self, *pontos):
         for ponto in pontos: 
             if type(ponto) != Ponto2D: raise TypeError("pontos contém valores não-Ponto2Ds")
         
-        if type(renderOrders) == list and renderOrders != None:
-            for Order in renderOrders:
-                if type(Order) != RenderOrder:
-                    raise TypeError("RenderOrders contém elementos não RenderOrder")
-        elif renderOrders != None:
-            raise TypeError("RenderOrders não é iterável")
-
-        self.__renderOrders = renderOrders
         self.__vértices = list(pontos)
 
     @staticmethod
@@ -175,19 +126,6 @@ class Polígono2D(Forma2D):
     def vértices(self) -> List[Ponto2D]:
         return self.__vértices
 
-    @property
-    def renderOrders(self):
-        return self.__renderOrders
-    @renderOrders.setter
-    def renderOrders(self, value):
-        if type(value) == list and value != None:
-            for Order in value:
-                if type(Order) != RenderOrder:
-                    raise TypeError("RenderOrders contém elementos não RenderOrder")
-        elif value != None:
-            raise TypeError("RenderOrders não é iterável")
-
-        self.__renderOrders = value
     @property
     def allPontos(self) -> List[Ponto2D]:
         return self.vértices
@@ -254,18 +192,27 @@ class Ponto3D():
     def z(self, value):
         if not (type(value) == float or type(value) == int): raise TypeError("value is not float nor int")
         self.__z = value
+    
+    @classmethod
+    def zero(cls) -> Ponto3D:
+        "Ponto zerado (0,0,0)"
+        return Ponto3D(0,0,0)
+
+    @classmethod
+    def one(cls) -> Ponto3D:
+        "Ponto com uns (1,1,1)"
+        return Ponto3D(1,1,1)
 
 class Forma3D(ABC):
     def __init__(self): ...
-
     @property
     @abstractmethod
     def allPontos() -> Ponto3D: ...
 
 class Linha3D(Forma3D):    
-    def __init__(self, *pontos:Ponto2D) -> None:
+    def __init__(self, *pontos:Ponto3D) -> None:
         for ponto in pontos:
-            if type(ponto) != Ponto2D:
+            if type(ponto) != Ponto3D:
                 raise TypeError("Argumento pontos espera apenas Ponto3Ds")
         self.__pontos = pontos
 
@@ -278,17 +225,9 @@ class Linha3D(Forma3D):
         return self.__pontos
 
 class Polígono3D(Forma3D):
-    def __init__(self, *pontos, renderOrders:list[RenderOrder]=None):
+    def __init__(self, *pontos):
         for ponto in pontos: 
             if type(ponto) != Ponto3D: raise TypeError("pontos contém valores não-Ponto3Ds")
-        if type(renderOrders) == list and renderOrders != None:
-            for Order in renderOrders:
-                if type(Order) != RenderOrder:
-                    raise TypeError("RenderOrders contém elementos não RenderOrder")
-        elif renderOrders != None:
-            raise TypeError("RenderOrders não é Iterável")
-
-        self.__renderOrders = renderOrders
         self.__vértices = list(pontos)
 
     @staticmethod
@@ -319,10 +258,6 @@ class Polígono3D(Forma3D):
     @property
     def vértices(self) -> List[Ponto3D]:
         return self.__vértices
-
-    @property
-    def renderOrders(self) -> list[RenderOrder]:
-        return self.__renderOrders
 
     @property
     def allPontos(self):

@@ -2,6 +2,51 @@ import tkinter as tk
 from Geometrics import *
 from Basics import *
 from typing import *
+import copy
+
+class Objeto():
+    def __init__(self, forma:Forma3D, posicao:Ponto3D, rotacao:Ponto3D, escala:Ponto3D):
+        if type(posicao) != Ponto3D: raise TypeError()
+        if type(rotacao) != Ponto3D: raise TypeError()
+        if type(escala) != Ponto3D: raise TypeError()
+
+        self.__forma = forma
+        self.__posicao = posicao
+        self.__rotacao = rotacao
+        self.__escala = escala
+    
+    @property
+    def forma(self):
+        forma_ = copy.deepcopy(self.__forma)
+        for vertice in forma_.allPontos:
+            vertice += self.posicao
+            vertice *= self.rotacao
+        return forma_
+
+    @forma.setter
+    def forma(self, value):
+        self.__forma = value
+
+    @property
+    def posicao(self):
+        return self.__posicao
+    @posicao.setter
+    def posicao(self, value):
+        self.__posicao = value
+
+    @property
+    def rotacao(self):
+        return self.__rotacao
+    @rotacao.setter
+    def rotacao(self, value):
+        self.__rotacao = value
+
+    @property
+    def escala(self):
+        return self.__escala
+    @escala.setter
+    def escala(self, value):
+        self.__escala = value
 
 class Canvas(tk.Canvas):
     def __init__(self, app) -> None:
@@ -15,18 +60,12 @@ class Canvas(tk.Canvas):
     def drawn(self, formas:list[Union[Linha2D,Polígono2D]]):
         if type(formas) != list: raise TypeError("Formas não é uma lista")
 
-        orders = []
         for forma in formas:
-            for order in forma.renderOrders:
-                orders.append((formas.index(forma), order))
-        orders.sort(key=lambda a:a[1].distance, reverse=True)
-
-        for order in orders:
             positions = []
-            for pointIndex in order[1].pontos:
-                positions.append((1-formas[order[0]].allPontos[pointIndex].x)*500)
-                positions.append((1-formas[order[0]].allPontos[pointIndex].y)*500)
-            self.create_polygon(*positions, fill=order[1].inColor, outline=order[1].outColor)
+            for ponto in forma.allPontos:
+                positions.append((1-ponto.x)*500)
+                positions.append((1-ponto.y)*500)
+            self.create_polygon(*positions)
 
         # for forma in formas: 
         #     if type(forma) == Linha2D: 
@@ -47,11 +86,13 @@ class Espaço():
     def __init__(self):
         self.__objetos = []
 
-    def addForma(self, forma:Forma3D):
-        self.__objetos.append(forma)
+    def addObjeto(self, obj:Objeto):
+        if type(obj) != Objeto: raise TypeError("'obj' não é do tipo Objeto")
+
+        self.__objetos.append(obj)
 
     @property
-    def objetos(self) -> List[Forma3D]:
+    def objetos(self) -> List[Objeto]:
         return self.__objetos
 
 class Receptor():
@@ -71,31 +112,31 @@ class Receptor():
         self.__tmt = tmt
 
     def worldToScreenRender(self):
-        global tmt
         objetosVistos = []
         for object in self.esp.objetos:
-            for vértice in object.allPontos:
+            for vértice in object.forma.allPontos:
                 if Polígono3D.estáEmÁrea(self.view, vértice):
                     objetosVistos.append(object)
                     break
-        objects2D = []
+
+        objects2D = [] # lista de tupla (forma2D, distância), ordenada no final 
         for object in objetosVistos:
             poli = Polígono2D()
-            objects2D.append(poli)
-            for vértice in object.allPontos:
+            for vértice in object.forma.allPontos:
                 posRelV = rel3(self.pos, self.dir.x,self.dir.y,self.dir.z, vértice)
                 posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
                 poli.vértices.append(posiçãoRel)
 
-            for order in object.renderOrders:
-                média = Ponto3D(0,0,0)
-                for index in order.pontos:
-                    média += object.allPontos[index]
-                média = Ponto3D(média.x/len(order.pontos),média.y/len(order.pontos),média.z/len(order.pontos))
-                order.distance = média.distância(self.pos)
+            média = Ponto3D(0,0,0)
+            for ponto in object.forma.allPontos:
+                média += ponto
+            média = Ponto3D(média.x/len(object.forma.allPontos),média.y/len(object.forma.allPontos),média.z/len(object.forma.allPontos))
 
-            poli.renderOrders = object.renderOrders
-        return objects2D
+            objects2D.append((poli, média.distância(self.pos)))
+
+        objects2D.sort(key=lambda tupla : tupla[1])
+
+        return [obj[0] for obj in objects2D]
 
     @property
     def pos(self):
@@ -171,6 +212,6 @@ class Receptor():
         """Retorna width e height, in order"""
         if distance < 0:
             distance = math.copysign(distance,1)
-            distance = 0.0000000001 / distance
+            distance = 0.000000000001 / distance
 
         return self.tmt*self.cdv*distance - (-self.tmt*self.cdv*distance), self.tmt*self.cdv*distance - (-self.tmt*self.cdv*distance)
