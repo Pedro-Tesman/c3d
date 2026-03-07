@@ -68,17 +68,17 @@ def nextFrame(arg):
         r.pos += Ponto3D(0,-0.1,0)
 
     if arg.char == 'i':
-        r.dir += Ponto3D(0.1,0,0)
+        r.rot += Ponto3D(0.1,0,0)
     if arg.char == 'j':
-        r.dir += Ponto3D(0,0,0.1)
+        r.rot += Ponto3D(0,0,0.1)
     if arg.char == 'k':
-        r.dir += Ponto3D(-0.1,0,0)
+        r.rot += Ponto3D(-0.1,0,0)
     if arg.char == 'l':
-        r.dir += Ponto3D(0,0,-0.1)
+        r.rot += Ponto3D(0,0,-0.1)
     if arg.char == 'u':
-        r.dir += Ponto3D(0,0.1,0)
+        r.rot += Ponto3D(0,0.1,0)
     if arg.char == 'o':
-        r.dir += Ponto3D(0,-0.1,0)
+        r.rot += Ponto3D(0,-0.1,0)
 
     c.delete(*c.find_all())
     if r.worldToScreenRender() == []: print("Nenhum objeto em campo de visão!"); return

@@ -1,6 +1,7 @@
 import math
 
 def imenor(*args:float):
+    "Índice do menor elemento"
     menor = math.inf
     _i = 0
     i = 0
@@ -13,6 +14,7 @@ def imenor(*args:float):
     return i
 
 def imaior(*args:float):
+    "Índice do maior elemento"
     maior = -math.inf
     _i = 0
     i = 0
@@ -25,9 +27,14 @@ def imaior(*args:float):
     return i
 
 def escalar(x, a, b, n, m):
+    """Realiza interpolação linear e retorna o y da primeira cordenada (bidimensional)"""
     return ((m*x) - (m*a) - (n*x) + (n*b)) / (b - a)
 
 def IsDentro(ax, ay, bx, by, zx, zy, InDir=True):
+    """ Deve retornar se determinado ponto está dentro de um trapézio delimitado
+        Pelos parâmetros de entrada, mas está totalmente quebrado e só retorna se 
+        o tal ponto está na frente do tal objeto
+    """
     if ax == bx or ay == by: ax *= -1; ay *= -1; bx *= -1; by *= -1
 
     if InDir:

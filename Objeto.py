@@ -2,6 +2,10 @@ import copy
 from Malha import *
 
 class Objeto():
+    """ Um objeto da cena. É composto basicamente de uma malha, isto é, um conjunto
+        de formas3D, e um conjunto de transformadas a serem aplicadas nessa malha a fim
+        de modificar sua aparência na cena. 
+    """
     def __init__(self, malha:Malha, posicao:Ponto3D, rotacao:Ponto3D, escala:Ponto3D):
         if type(malha) != Malha: raise TypeError()
         if type(posicao) != Ponto3D: raise TypeError()
@@ -15,6 +19,7 @@ class Objeto():
 
     @property
     def malha(self):
+        """ Retorna a malha já transformada """
         nmalha = Malha([])
 
         for forma in self.__malha.formas:

@@ -4,8 +4,12 @@ from Basics import *
 from typing import *
 
 class Canvas(tk.Canvas):
-    def __init__(self, app) -> None:
-        super().__init__(app,width=500,height=500)
+    """ Classe que representa a janela do programa """
+    def __init__(self, app, width=500,height=500) -> None:
+        super().__init__(app,width=width,height=height)
+        self.__width = width
+        self.__height = height
+
         self.pack()
 
     def drawn(self, formas:list[Forma2D]):
@@ -14,10 +18,15 @@ class Canvas(tk.Canvas):
         for forma in formas:
             positions = []
             for ponto in forma.allPontos:
-                positions.append((1-ponto.x)*500)
-                positions.append((1-ponto.y)*500)
+                positions.append((1-ponto.x)*self.width)
+                positions.append((1-ponto.y)*self.height)
             
             if type(forma) == Linha2D: 
                 self.create_line(*positions)
             elif type(forma) == Polígono2D:
                 self.create_polygon(*positions)
+
+    @property
+    def width(self): return self.__width
+    @property
+    def height(self): return self.__height

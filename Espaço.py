@@ -1,6 +1,7 @@
 from Objeto import *
 
 class Espaço():
+    """ Classe que mantém todos os objetos da cena """
     def __init__(self):
         self.__objetos = []
 

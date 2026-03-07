@@ -1,6 +1,7 @@
 from Geometrics import *
 
 class Malha():
+    """ Fundamentalmente, uma lista de formas compondo o formato de um objeto """
     def __init__(self, formas:list[Forma3D]): 
         if type(formas) != list: raise TypeError()
         for forma in formas: 

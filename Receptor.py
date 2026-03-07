@@ -1,22 +1,38 @@
 from Espaço import *
 
 class Receptor():
-    def __init__(self, pos:Ponto3D, dir:Ponto3D, esp:Espaço, cdv:float, ddv:float, tmt:float=0.5):
+    """ Representa a "câmera" do programa, que captura os objetos visíveis
+        e os projeta para formas bidimensionais a serem desenhadas pelo Canvas.
+    """
+    def __init__(self, pos:Ponto3D, rot:Ponto3D, esp:Espaço, cdv:float, ddv:float, tmt:float=0.5):
+        """
+            pos = Posição inicial do receptor
+            rot = Rotação do programa
+            esp = Instância da classe Espaço com os objetos da cena
+            cdv = Campo de visão
+            ddv = Distância de visão
+            tmt = Tamanho da tela (ou Viewport)
+        """
+
         if type(pos) != Ponto3D: raise TypeError()
-        if type(dir) != Ponto3D: raise TypeError()
+        if type(rot) != Ponto3D: raise TypeError()
         if type(esp) != Espaço: raise TypeError()
         if type(cdv) != float and type(cdv) != int: raise TypeError()
         if type(ddv) != float and type(ddv) != int: raise TypeError()
         if type(tmt) != float and type(tmt) != int: raise TypeError()
 
         self.__pos = pos
-        self.__dir = dir
+        self.__rot = rot
         self.__esp = esp
         self.__cdv = cdv
         self.__ddv = ddv
         self.__tmt = tmt
 
-    def worldToScreenRender(self):
+    def worldToScreenRender(self) -> list[Forma2D]:
+        """
+            Responsável por transformar os objetos do mundo tridimensional no
+            seu campo de visão em uma representação dele sobre sua tela bidimensional.
+        """
         objetosVistos = []
         for object in self.esp.objetos:
             for forma in object.malha.formas:
@@ -35,7 +51,7 @@ class Receptor():
                     continue
 
                 for vértice in forma.allPontos:
-                    posRelV = rel3(vértice - self.pos, self.dir)
+                    posRelV = rel3(vértice - self.pos, self.rot)
                     posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
                     poli.allPontos.append(posiçãoRel)
 
@@ -58,11 +74,11 @@ class Receptor():
         self.__pos = value
 
     @property
-    def dir(self):
-        return self.__dir
-    @dir.setter
-    def dir(self, value):
-        self.__dir = value
+    def rot(self):
+        return self.__rot
+    @rot.setter
+    def rot(self, value):
+        self.__rot = value
 
     @property
     def esp(self):
@@ -94,6 +110,7 @@ class Receptor():
 
     @property
     def view(self):
+        """ Polígono representando o campo de visão do receptor """
         rectXm = self.pos.x-self.tmt
         rectXM = self.pos.x+self.tmt
         rectYm = self.pos.y-self.tmt
@@ -121,7 +138,7 @@ class Receptor():
             )
 
     def viewAreaAtDimesion(self, distance):
-        """Retorna width e height, in order"""
+        """ Representa a proporção do objeto em relação a distância dele da câmera. """
         if distance < 0:
             distance = math.copysign(distance,1)
             distance = 0.000000000001 / distance

@@ -263,13 +263,13 @@ class Polígono3D(Forma3D):
     def allPontos(self):
         return self.vértices
 
-def rel2(pA, A, pB): 
-    return Ponto2D((pB.x - pA.x) * (math.cos(A)) + (pB.y - pA.y) * (math.sin(A)), (pB.y - pA.y) * (math.cos(A)) - (pB.x - pA.x) * (math.sin(A)))
+def rel2(ponto, rotacao): 
+    """ Rotaciona um ponto em torno do centro (0,0), rotacao em radianos """
+    return Ponto2D(ponto.x * math.cos(rotacao) + ponto.y * math.sin(rotacao), ponto.y * math.cos(rotacao) - ponto.x * math.sin(rotacao))
 
 def rel3(ponto, rotacao):
-    """
-    Recebe rotação em radianos
-    """
+    """ Rotaciona um ponto em torno do centro (0,0,0), rotacao em radianos """
+
     x, y, z = ponto.x, ponto.y, ponto.z
     rx, ry, rz = rotacao.x, rotacao.y, rotacao.z
 
@@ -283,10 +283,3 @@ def rel3(ponto, rotacao):
            y * math.sin(rx) + z * math.cos(rx)
 
     return Ponto3D(x, y, z)
-
-def rotacionar_ponto(pA, A,B,C, pB): 
-    return Ponto3D(
-        (pB.x - pA.x) * (math.sin(A+(math.pi/2)-B)) - (pB.y - pA.y) * (math.sin(B-A)), # \c
-        (pB.y - pA.y) * (math.sin(B+(math.pi/2)-C)) - (pB.z - pA.z) * (math.sin(C-B)), # \a
-        (pB.z - pA.z) * (math.sin(C+(math.pi/2)-A)) - (pB.x - pA.x) * (math.sin(A-C)), # \b
-        )
