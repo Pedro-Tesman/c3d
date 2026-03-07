@@ -4,29 +4,72 @@ from Basics import *
 from typing import *
 import copy
 
+class Malha():
+    def __init__(self, formas:list[Forma3D]): 
+        if type(formas) != list: raise TypeError()
+        for forma in formas: 
+            if type(formas) is Forma3D: 
+                raise TypeError
+
+        self.__formas = formas
+
+    @property
+    def formas(self):
+        return self.__formas
+
 class Objeto():
-    def __init__(self, forma:Forma3D, posicao:Ponto3D, rotacao:Ponto3D, escala:Ponto3D):
+    def __init__(self, malha:Malha, posicao:Ponto3D, rotacao:Ponto3D, escala:Ponto3D):
+        if type(malha) != Malha: raise TypeError()
         if type(posicao) != Ponto3D: raise TypeError()
         if type(rotacao) != Ponto3D: raise TypeError()
         if type(escala) != Ponto3D: raise TypeError()
 
-        self.__forma = forma
+        self.__malha = malha
         self.__posicao = posicao
         self.__rotacao = rotacao
         self.__escala = escala
 
     @property
-    def forma(self):
-        forma_ = copy.deepcopy(self.__forma)
-        for vertice in forma_.allPontos:
-            nvertice = (self.posicao + vertice) * self.escala
-            vertice.x, vertice.y, vertice.z = (nvertice.x, nvertice.y, nvertice.z)
-        print(forma_.allPontos[0].x,forma_.allPontos[0].y,forma_.allPontos[0].z,)
-        return forma_
+    def malha(self):
+        nmalha = Malha([])
 
-    @forma.setter
-    def forma(self, value):
-        self.__forma = value
+        for forma in self.__malha.formas:
+            forma_ = copy.deepcopy(forma)
+
+            for vertice in forma_.allPontos:
+                vertice_rotacionado = self.rotacionar_ponto(vertice, self.rotacao)
+
+                vertice_escalado = vertice_rotacionado * self.escala
+ 
+                nvertice = self.posicao + vertice_escalado
+
+                vertice.x, vertice.y, vertice.z = (nvertice.x, nvertice.y, nvertice.z)
+
+            nmalha.formas.append(forma_)
+
+        return nmalha
+
+    def rotacionar_ponto(self, ponto, rotacao):
+        """
+        Recebe rotação em radianos
+        """
+        x, y, z = ponto.x, ponto.y, ponto.z
+        rx, ry, rz = rotacao.x, rotacao.y, rotacao.z
+
+        x, y = x * math.cos(rz) - y * math.sin(rz), \
+               x * math.sin(rz) + y * math.cos(rz)
+
+        x, z = x * math.cos(ry) + z * math.sin(ry), \
+               -x * math.sin(ry) + z * math.cos(ry)
+
+        y, z = y * math.cos(rx) - z * math.sin(rx), \
+               y * math.sin(rx) + z * math.cos(rx)
+
+        return Ponto3D(x, y, z)
+
+    @malha.setter
+    def malha(self, value):
+        self.__malha = value
 
     @property
     def posicao(self):
@@ -104,34 +147,36 @@ class Receptor():
     def worldToScreenRender(self):
         objetosVistos = []
         for object in self.esp.objetos:
-            for vértice in object.forma.allPontos:
-                if Polígono3D.estáEmÁrea(self.view, vértice):
-                    objetosVistos.append(object)
-                    break
+            for forma in object.malha.formas:
+                for vértice in forma.allPontos:
+                    if Polígono3D.estáEmÁrea(self.view, vértice):
+                        objetosVistos.append(object)
+                        break
 
-        objects2D = [] # lista de tupla (forma2D, distância), ordenada no final 
+        formas2D = [] # lista de tupla (forma2D, distância), ordenada no final 
         for object in objetosVistos:
-            if type(object.forma) == Polígono3D: poli = Polígono2D()
-            elif type(object.forma) == Linha3D: poli = Linha2D()
-            else: 
-                print(f"AVISO: tipo {type(object.forma)} desconhecido, ignorando")
-                continue
+            for forma in object.malha.formas:
+                if type(forma) == Polígono3D: poli = Polígono2D()
+                elif type(forma) == Linha3D: poli = Linha2D()
+                else: 
+                    print(f"AVISO: tipo {type(forma)} desconhecido, ignorando")
+                    continue
 
-            for vértice in object.forma.allPontos:
-                posRelV = rel3(self.pos, self.dir.x,self.dir.y,self.dir.z, vértice)
-                posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
-                poli.allPontos.append(posiçãoRel)
+                for vértice in forma.allPontos:
+                    posRelV = rel3(self.pos, self.dir.x,self.dir.y,self.dir.z, vértice)
+                    posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
+                    poli.allPontos.append(posiçãoRel)
 
-            média = Ponto3D(0,0,0)
-            for ponto in object.forma.allPontos:
-                média += ponto
-            média = Ponto3D(média.x/len(object.forma.allPontos),média.y/len(object.forma.allPontos),média.z/len(object.forma.allPontos))
+                média = Ponto3D(0,0,0)
+                for ponto in forma.allPontos:
+                    média += ponto
+                média = Ponto3D(média.x/len(forma.allPontos),média.y/len(forma.allPontos),média.z/len(forma.allPontos))
 
-            objects2D.append((poli, média.distância(self.pos)))
+                formas2D.append((poli, média.distância(self.pos)))
 
-        objects2D.sort(key=lambda tupla : tupla[1])
+        formas2D.sort(key=lambda tupla : tupla[1])
 
-        return [obj[0] for obj in objects2D]
+        return [obj[0] for obj in formas2D]
 
     @property
     def pos(self):

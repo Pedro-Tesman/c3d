@@ -7,36 +7,43 @@ c = Canvas(app)
 e = Espaço()
 r = Receptor(Ponto3D(0,0,-6),Ponto3D(0,0,0), e,5,300,0.5)
 
-quadrado_impossivel = Polígono3D(
+quadrado_impossivel = Malha([Polígono3D(
             Ponto3D(-2,-2, 0),
             Ponto3D(-2,2, 0),
             Ponto3D(2,2, 0),
             Ponto3D(2,-2, 0),
-            )
-quase_pentagono = Polígono3D(
+            )])
+quase_pentagono = Malha([Polígono3D(
             Ponto3D(-1,-1, 0),
             Ponto3D(-2,2, 0),
             Ponto3D(0,4, 0),
             Ponto3D(2,2, 0),
             Ponto3D(1,-1, 0),
-            )
-triangulo_isoceles = Polígono3D(
+            )])
+triangulo_isoceles = Malha([Polígono3D(
             Ponto3D(-1, 0, 0),
             Ponto3D(1, 0, 0),
             Ponto3D(1, 1, 0),
-            )
+            )])
 
-linha_transcedental = Linha3D(
+linha_transcedental = Malha([Linha3D(
             Ponto3D(0, 0, 0),
             Ponto3D(1, 0, 0),
             Ponto3D(1, 1, 0),
             Ponto3D(1, 1, 1),
-            )
+            )])
+
+cubao = Malha([Polígono3D(
+            Ponto3D(-2, -2, 0),
+            Ponto3D(-2, 2, 0),
+            Ponto3D(2, -2, 0),
+            Ponto3D(2, 2, 1),
+            )])
 
 obj = Objeto(quadrado_impossivel, Ponto3D(2,2,2), Ponto3D.zero(), Ponto3D.one())
-obj1 = Objeto(quase_pentagono, Ponto3D.zero(), Ponto3D.zero(), Ponto3D.one())
-obj2 = Objeto(triangulo_isoceles, Ponto3D.one()*7, Ponto3D.zero(), Ponto3D(2,1,1))
-obj3 = Objeto(linha_transcedental, Ponto3D(-3,0,0), Ponto3D.zero(), Ponto3D.one())
+obj1 = Objeto(quase_pentagono, Ponto3D.zero(), Ponto3D(0,math.pi/4,math.pi/4), Ponto3D.one())
+obj2 = Objeto(triangulo_isoceles, Ponto3D.one()*7, Ponto3D(0,math.pi/4,0), Ponto3D(2,1,1))
+obj3 = Objeto(linha_transcedental, Ponto3D(-5,0,0), Ponto3D.zero(), Ponto3D.one())
 
 e.addObjeto(obj)
 e.addObjeto(obj1)
