@@ -1,5 +1,6 @@
 from CanvasClass import *
 from Geometrics import *
+from Receptor import *
 
 app = tk.Tk()
 

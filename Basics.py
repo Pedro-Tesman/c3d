@@ -25,11 +25,9 @@ def imaior(*args:float):
     return i
 
 def escalar(x, a, b, n, m):
-    """Devolve y"""
     return ((m*x) - (m*a) - (n*x) + (n*b)) / (b - a)
 
 def IsDentro(ax, ay, bx, by, zx, zy, InDir=True):
-    "Retorna True ou False"
     if ax == bx or ay == by: ax *= -1; ay *= -1; bx *= -1; by *= -1
 
     if InDir:

@@ -1,0 +1,129 @@
+from Espaço import *
+
+class Receptor():
+    def __init__(self, pos:Ponto3D, dir:Ponto3D, esp:Espaço, cdv:float, ddv:float, tmt:float=0.5):
+        if type(pos) != Ponto3D: raise TypeError()
+        if type(dir) != Ponto3D: raise TypeError()
+        if type(esp) != Espaço: raise TypeError()
+        if type(cdv) != float and type(cdv) != int: raise TypeError()
+        if type(ddv) != float and type(ddv) != int: raise TypeError()
+        if type(tmt) != float and type(tmt) != int: raise TypeError()
+
+        self.__pos = pos
+        self.__dir = dir
+        self.__esp = esp
+        self.__cdv = cdv
+        self.__ddv = ddv
+        self.__tmt = tmt
+
+    def worldToScreenRender(self):
+        objetosVistos = []
+        for object in self.esp.objetos:
+            for forma in object.malha.formas:
+                for vértice in forma.allPontos:
+                    if Polígono3D.estáEmÁrea(self.view, vértice):
+                        objetosVistos.append(object)
+                        break
+
+        formas2D = [] # lista de tupla (forma2D, distância), ordenada no final 
+        for object in objetosVistos:
+            for forma in object.malha.formas:
+                if type(forma) == Polígono3D: poli = Polígono2D()
+                elif type(forma) == Linha3D: poli = Linha2D()
+                else: 
+                    print(f"AVISO: tipo {type(forma)} desconhecido, ignorando")
+                    continue
+
+                for vértice in forma.allPontos:
+                    posRelV = rel3(vértice - self.pos, self.dir)
+                    posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
+                    poli.allPontos.append(posiçãoRel)
+
+                média = Ponto3D(0,0,0)
+                for ponto in forma.allPontos:
+                    média += ponto
+                média = Ponto3D(média.x/len(forma.allPontos),média.y/len(forma.allPontos),média.z/len(forma.allPontos))
+
+                formas2D.append((poli, média.distância(self.pos)))
+
+        formas2D.sort(key=lambda tupla : tupla[1])
+
+        return [obj[0] for obj in formas2D]
+
+    @property
+    def pos(self):
+        return self.__pos
+    @pos.setter
+    def pos(self, value):
+        self.__pos = value
+
+    @property
+    def dir(self):
+        return self.__dir
+    @dir.setter
+    def dir(self, value):
+        self.__dir = value
+
+    @property
+    def esp(self):
+        return self.__esp
+    @esp.setter
+    def esp(self, value):
+        self.__esp = value
+
+    @property
+    def cdv(self):
+        return self.__cdv
+    @cdv.setter
+    def cdv(self, value):
+        self.__cdv = value
+
+    @property
+    def ddv(self):
+        return self.__ddv
+    @ddv.setter
+    def ddv(self, value):
+        self.__ddv = value
+
+    @property
+    def tmt(self):
+        return self.__tmt
+    @tmt.setter
+    def tmt(self, value):
+        self.__tmt = value
+
+    @property
+    def view(self):
+        rectXm = self.pos.x-self.tmt
+        rectXM = self.pos.x+self.tmt
+        rectYm = self.pos.y-self.tmt
+        rectYM = self.pos.y+self.tmt
+        rectZm = self.pos.z
+        rectZM = self.pos.z
+
+        rectXm_= self.pos.x-self.tmt*self.cdv*self.ddv
+        rectXM_= self.pos.x+self.tmt*self.cdv*self.ddv
+        rectYm_= self.pos.y-self.tmt*self.cdv*self.ddv
+        rectYM_= self.pos.y+self.tmt*self.cdv*self.ddv
+        rectZm_= self.pos.z+self.ddv
+        rectZM_= self.pos.z+self.ddv
+
+        return Polígono3D(
+            Ponto3D((rectXm), (rectYm), (rectZm )),
+            Ponto3D((rectXm), (rectYM), (rectZm )),
+            Ponto3D((rectXM), (rectYM), (rectZM )),
+            Ponto3D((rectXM), (rectYm), (rectZM )),
+
+            Ponto3D((rectXm_), (rectYm_), (rectZm_)),
+            Ponto3D((rectXm_), (rectYM_), (rectZm_)),
+            Ponto3D((rectXM_), (rectYM_), (rectZM_)),
+            Ponto3D((rectXM_), (rectYm_), (rectZM_)),
+            )
+
+    def viewAreaAtDimesion(self, distance):
+        """Retorna width e height, in order"""
+        if distance < 0:
+            distance = math.copysign(distance,1)
+            distance = 0.000000000001 / distance
+
+        return self.tmt*self.cdv*distance - (-self.tmt*self.cdv*distance), self.tmt*self.cdv*distance - (-self.tmt*self.cdv*distance)
