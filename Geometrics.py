@@ -266,7 +266,25 @@ class Polígono3D(Forma3D):
 def rel2(pA, A, pB): 
     return Ponto2D((pB.x - pA.x) * (math.cos(A)) + (pB.y - pA.y) * (math.sin(A)), (pB.y - pA.y) * (math.cos(A)) - (pB.x - pA.x) * (math.sin(A)))
 
-def rel3(pA, A,B,C, pB): 
+def rel3(ponto, rotacao):
+    """
+    Recebe rotação em radianos
+    """
+    x, y, z = ponto.x, ponto.y, ponto.z
+    rx, ry, rz = rotacao.x, rotacao.y, rotacao.z
+
+    x, y = x * math.cos(rz) - y * math.sin(rz), \
+           x * math.sin(rz) + y * math.cos(rz)
+
+    x, z = x * math.cos(ry) + z * math.sin(ry), \
+           -x * math.sin(ry) + z * math.cos(ry)
+
+    y, z = y * math.cos(rx) - z * math.sin(rx), \
+           y * math.sin(rx) + z * math.cos(rx)
+
+    return Ponto3D(x, y, z)
+
+def rotacionar_ponto(pA, A,B,C, pB): 
     return Ponto3D(
         (pB.x - pA.x) * (math.sin(A+(math.pi/2)-B)) - (pB.y - pA.y) * (math.sin(B-A)), # \c
         (pB.y - pA.y) * (math.sin(B+(math.pi/2)-C)) - (pB.z - pA.z) * (math.sin(C-B)), # \a

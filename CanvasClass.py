@@ -37,7 +37,7 @@ class Objeto():
             forma_ = copy.deepcopy(forma)
 
             for vertice in forma_.allPontos:
-                vertice_rotacionado = self.rotacionar_ponto(vertice, self.rotacao)
+                vertice_rotacionado = rel3(vertice, self.rotacao)
 
                 vertice_escalado = vertice_rotacionado * self.escala
  
@@ -48,24 +48,6 @@ class Objeto():
             nmalha.formas.append(forma_)
 
         return nmalha
-
-    def rotacionar_ponto(self, ponto, rotacao):
-        """
-        Recebe rotação em radianos
-        """
-        x, y, z = ponto.x, ponto.y, ponto.z
-        rx, ry, rz = rotacao.x, rotacao.y, rotacao.z
-
-        x, y = x * math.cos(rz) - y * math.sin(rz), \
-               x * math.sin(rz) + y * math.cos(rz)
-
-        x, z = x * math.cos(ry) + z * math.sin(ry), \
-               -x * math.sin(ry) + z * math.cos(ry)
-
-        y, z = y * math.cos(rx) - z * math.sin(rx), \
-               y * math.sin(rx) + z * math.cos(rx)
-
-        return Ponto3D(x, y, z)
 
     @malha.setter
     def malha(self, value):
@@ -163,7 +145,7 @@ class Receptor():
                     continue
 
                 for vértice in forma.allPontos:
-                    posRelV = rel3(self.pos, self.dir.x,self.dir.y,self.dir.z, vértice)
+                    posRelV = rel3(vértice - self.pos, self.dir)
                     posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
                     poli.allPontos.append(posiçãoRel)
 

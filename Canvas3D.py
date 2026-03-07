@@ -5,7 +5,7 @@ app = tk.Tk()
 
 c = Canvas(app)
 e = Espaço()
-r = Receptor(Ponto3D(0,0,-6),Ponto3D(0,0,0), e,5,300,0.5)
+r = Receptor(Ponto3D(0,0,-6),Ponto3D(0,0,0), e,1,300,0.5)
 
 quadrado_impossivel = Malha([Polígono3D(
             Ponto3D(-2,-2, 0),
@@ -66,6 +66,19 @@ def nextFrame(arg):
     if arg.char == 'e':
         r.pos += Ponto3D(0,-0.1,0)
 
+    if arg.char == 'i':
+        r.dir += Ponto3D(0.1,0,0)
+    if arg.char == 'j':
+        r.dir += Ponto3D(0,0,0.1)
+    if arg.char == 'k':
+        r.dir += Ponto3D(-0.1,0,0)
+    if arg.char == 'l':
+        r.dir += Ponto3D(0,0,-0.1)
+    if arg.char == 'u':
+        r.dir += Ponto3D(0,0.1,0)
+    if arg.char == 'o':
+        r.dir += Ponto3D(0,-0.1,0)
+
     c.delete(*c.find_all())
     if r.worldToScreenRender() == []: print("Nenhum objeto em campo de visão!"); return
     c.drawn(r.worldToScreenRender())
@@ -76,5 +89,12 @@ app.bind_all("s",func=nextFrame)
 app.bind_all("d",func=nextFrame)
 app.bind_all("q",func=nextFrame)
 app.bind_all("e",func=nextFrame)
+
+app.bind_all("i",func=nextFrame)
+app.bind_all("j",func=nextFrame)
+app.bind_all("k",func=nextFrame)
+app.bind_all("l",func=nextFrame)
+app.bind_all("u",func=nextFrame)
+app.bind_all("o",func=nextFrame)
 
 tk.mainloop()
