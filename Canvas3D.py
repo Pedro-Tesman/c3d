@@ -6,8 +6,16 @@ app = tk.Tk()
 
 c = Canvas(app)
 e = Espaço()
-r = Receptor(Ponto3D(0,0,-6),Ponto3D(0,0,0), e,1,300,0.5, LiangBarsky(Ponto2D.zero() + Ponto2D.one()/4, Ponto2D.one()*3/4))
-
+r = Receptor(
+    pos=Ponto3D(0,0,-6),
+    rot=Ponto3D(0,0,0), 
+    esp=e,
+    cdv=1,
+    ddv=300,
+    tmt=0.5, 
+    clipStrategyReta    =   LiangBarsky(Ponto2D.one()*1/4, Ponto2D.one()*3/4),
+    clipStrategyPoligono=   SutherlandHodgman(Ponto2D.one()*1/4, Ponto2D.one()*3/4)
+    )
 quadrado_impossivel = Malha([Polígono3D(
             Ponto3D(-2,-2, 0),
             Ponto3D(-2,2, 0),

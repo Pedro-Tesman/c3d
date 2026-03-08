@@ -5,7 +5,7 @@ class Receptor():
     """ Representa a "câmera" do programa, que captura os objetos visíveis
         e os projeta para formas bidimensionais a serem desenhadas pelo Canvas.
     """
-    def __init__(self, pos:Ponto3D, rot:Ponto3D, esp:Espaço, cdv:float, ddv:float, tmt:float, clipStrategyReta:ClipStrategyReta):
+    def __init__(self, pos:Ponto3D, rot:Ponto3D, esp:Espaço, cdv:float, ddv:float, tmt:float, clipStrategyReta:ClipStrategyReta, clipStrategyPoligono:ClipStrategyPoligono):
         """
             pos = Posição inicial do receptor
             rot = Rotação do programa
@@ -23,6 +23,7 @@ class Receptor():
         if type(ddv) != float and type(ddv) != int: raise TypeError()
         if type(tmt) != float and type(tmt) != int: raise TypeError()
 #        if not (type(clipStrategyReta) is ClipStrategyReta): raise TypeError()
+#        if not (type(clipStrategyPoligono) is ClipStrategyPoligono): raise TypeError()
 
         self.__pos = pos
         self.__rot = rot
@@ -31,6 +32,7 @@ class Receptor():
         self.__ddv = ddv
         self.__tmt = tmt
         self.__clipStrategyReta = clipStrategyReta
+        self.__clipStrategyPoligono = clipStrategyPoligono
 
     def worldToScreenRender(self) -> list[Forma2D]:
         """
@@ -68,20 +70,33 @@ class Receptor():
 
                         lc = Linha2D(p1, p2)
 
-                        média = Ponto3D(0,0,0) # Algorítimo do Pintor (para desenhar em ordem correta)
+                        média = Ponto3D(0,0,0) # Algorítimo do pintor (para desenhar em ordem correta)
                         for ponto in forma.allPontos:
                             média += ponto
                         média = Ponto3D(média.x/len(forma.allPontos),média.y/len(forma.allPontos),média.z/len(forma.allPontos))
 
                         formas2D.append((lc, média.distância(self.pos)))
-                    continue
+                elif type(poli) == Polígono2D:
+                    clipResult = self.clipStrategyPoligono.clip(poli.allPontos)
+                    if clipResult != None: pontos = clipResult
+                    else: 
+                        continue
+                    poli = Polígono2D(*pontos)
 
-                média = Ponto3D(0,0,0)
-                for ponto in forma.allPontos:
-                    média += ponto
-                média = Ponto3D(média.x/len(forma.allPontos),média.y/len(forma.allPontos),média.z/len(forma.allPontos))
+                    média = Ponto3D(0,0,0)
+                    for ponto in forma.allPontos:
+                        média += ponto
+                    média = Ponto3D(média.x/len(forma.allPontos),média.y/len(forma.allPontos),média.z/len(forma.allPontos))
 
-                formas2D.append((poli, média.distância(self.pos)))
+                    formas2D.append((poli, média.distância(self.pos)))
+                else: # não clipar
+                    média = Ponto3D(0,0,0)
+                    for ponto in forma.allPontos:
+                        média += ponto
+                    média = Ponto3D(média.x/len(forma.allPontos),média.y/len(forma.allPontos),média.z/len(forma.allPontos))
+
+                    formas2D.append((poli, média.distância(self.pos)))
+
 
         formas2D.sort(key=lambda tupla : tupla[1])
 
@@ -135,6 +150,13 @@ class Receptor():
     @clipStrategyReta.setter
     def clipStrategyReta(self, value):
         self.__clipStrategyReta = value
+
+    @property
+    def clipStrategyPoligono(self):
+        return self.__clipStrategyPoligono
+    @clipStrategyPoligono.setter
+    def clipStrategyPoligono(self, value):
+        self.__clipStrategyPoligono = value
 
     @property
     def view(self):

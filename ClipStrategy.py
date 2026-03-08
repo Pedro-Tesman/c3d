@@ -122,3 +122,128 @@ class LiangBarsky(ClipStrategyReta):
 
         return (Ponto2D(x1_clip, y1_clip), 
                 Ponto2D(x2_clip, y2_clip))
+
+class ClipStrategyPoligono(ABC):
+    """ Classe abstrata representando uma estratégia de clipping para polígonos """
+    def __init__(self, pmin:Ponto2D, pmax:Ponto2D) -> Ponto2D:
+        if type(pmin) != Ponto2D or type(pmax) != Ponto2D:
+            raise TypeError()
+
+        self.__pmin = pmin
+        self.__pmax = pmax
+
+    @property
+    def pmin(self) -> Ponto2D: return self.__pmin
+    @property
+    def pmax(self) -> Ponto2D: return self.__pmax
+
+    @abstractclassmethod
+    def clip(self, *vertices) -> Polígono3D: ...
+
+class SutherlandHodgman(ClipStrategyPoligono):
+    def __init__(self, pmin:Ponto2D, pmax:Ponto2D):
+        super().__init__(pmin, pmax)
+
+        # Define as 4 bordas da janela de clipagem
+        self.bordas = [
+            ('esquerda', pmin.x),
+            ('direita', pmax.x),
+            ('baixo', pmin.y),
+            ('cima', pmax.y)
+        ]
+    
+    def clip(self, vertices):
+        """
+        Aplica clipagem em um polígono (lista de pontos)
+        Retorna novo polígono ou None se completamente fora
+        """
+        if not vertices or len(vertices) < 3:
+            return None
+        
+        poligono_atual = vertices.copy()
+        
+        # Aplica clipagem contra cada borda
+        for nome_borda, valor_borda in self.bordas:
+            poligono_atual = self._clip_contra_borda(
+                poligono_atual, nome_borda, valor_borda
+            )
+            if not poligono_atual:  # Polígono completamente fora
+                return None
+        
+        return poligono_atual
+    
+    def _clip_contra_borda(self, vertices, nome_borda, valor_borda):
+        """Recorta polígono contra uma única borda"""
+        novos_vertices = []
+        
+        n = len(vertices)
+        if n == 0:
+            return []
+        
+        for i in range(n):
+            atual = vertices[i]
+            anterior = vertices[i - 1]  # Último ponto conecta ao primeiro
+            
+            dentro_atual = self._dentro(atual, nome_borda, valor_borda)
+            dentro_anterior = self._dentro(anterior, nome_borda, valor_borda)
+            
+            if dentro_anterior and dentro_atual:
+                # Caso 1: Ambos dentro - adiciona atual
+                novos_vertices.append(atual)
+                
+            elif dentro_anterior and not dentro_atual:
+                # Caso 2: Saindo - adiciona interseção
+                ponto_int = self._interseccao(anterior, atual, nome_borda, valor_borda)
+                if ponto_int:
+                    novos_vertices.append(ponto_int)
+                    
+            elif not dentro_anterior and dentro_atual:
+                # Caso 3: Entrando - adiciona interseção e atual
+                ponto_int = self._interseccao(anterior, atual, nome_borda, valor_borda)
+                if ponto_int:
+                    novos_vertices.append(ponto_int)
+                novos_vertices.append(atual)
+                
+            # Caso 4: Ambos fora - não adiciona nada
+        
+        return novos_vertices
+    
+    def _dentro(self, ponto, nome_borda, valor_borda):
+        """Verifica se ponto está dentro em relação à borda"""
+        if nome_borda == 'esquerda':
+            return ponto.x >= valor_borda
+        elif nome_borda == 'direita':
+            return ponto.x <= valor_borda
+        elif nome_borda == 'baixo':
+            return ponto.y >= valor_borda
+        elif nome_borda == 'cima':
+            return ponto.y <= valor_borda
+        return False
+    
+    def _interseccao(self, p1, p2, nome_borda, valor_borda):
+        """Calcula ponto de interseção da reta p1-p2 com a borda"""
+        if p1.x == p2.x:  # Reta vertical
+            if nome_borda in ['esquerda', 'direita']:
+                y = p1.y + (p2.y - p1.y) * (valor_borda - p1.x) / (p2.x - p1.x)
+                return Ponto2D(valor_borda, y)
+            else:  # Borda horizontal
+                return Ponto2D(p1.x, valor_borda)
+                
+        elif p1.y == p2.y:  # Reta horizontal
+            if nome_borda in ['cima', 'baixo']:
+                x = p1.x + (p2.x - p1.x) * (valor_borda - p1.y) / (p2.y - p1.y)
+                return Ponto2D(x, valor_borda)
+            else:  # Borda vertical
+                return Ponto2D(valor_borda, p1.y)
+        
+        else:  # Reta diagonal
+            if nome_borda in ['esquerda', 'direita']:
+                # Interseção com vertical
+                t = (valor_borda - p1.x) / (p2.x - p1.x)
+                y = p1.y + t * (p2.y - p1.y)
+                return Ponto2D(valor_borda, y)
+            else:
+                # Interseção com horizontal
+                t = (valor_borda - p1.y) / (p2.y - p1.y)
+                x = p1.x + t * (p2.x - p1.x)
+                return Ponto2D(x, valor_borda)
