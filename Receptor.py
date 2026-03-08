@@ -54,25 +54,25 @@ class Receptor():
                     print(f"AVISO: tipo {type(forma)} desconhecido, ignorando")
                     continue                                           
 
-                for vértice in forma.allPontos: 
+                for vértice in forma.allPontos: # Projeção
                     posRelV = rel3(vértice - self.pos, self.rot)
                     posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
                     poli.allPontos.append(posiçãoRel)
 
-                if type(poli) == Linha2D:
+                if type(poli) == Linha2D: # Clipagem
                     for i in range(len(poli.allPontos)-1):
-                        média = Ponto3D(0,0,0)
-                        for ponto in forma.allPontos:
-                            média += ponto
-                        média = Ponto3D(média.x/len(forma.allPontos),média.y/len(forma.allPontos),média.z/len(forma.allPontos))
-
                         clipResult = self.clipStrategyReta.clip(poli.allPontos[i], poli.allPontos[i+1])
                         if clipResult != None: p1, p2 = clipResult
                         else: 
                             continue
 
                         lc = Linha2D(p1, p2)
-                        print(lc)
+
+                        média = Ponto3D(0,0,0) # Algorítimo do Pintor (para desenhar em ordem correta)
+                        for ponto in forma.allPontos:
+                            média += ponto
+                        média = Ponto3D(média.x/len(forma.allPontos),média.y/len(forma.allPontos),média.z/len(forma.allPontos))
+
                         formas2D.append((lc, média.distância(self.pos)))
                     continue
 

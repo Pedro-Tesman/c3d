@@ -25,6 +25,8 @@ class Canvas(tk.Canvas):
                 self.create_line(*positions)
             elif type(forma) == Polígono2D:
                 self.create_polygon(*positions)
+        
+        self.create_line((1,1), (self.width, 1), (self.width, self.height), (1, self.height), (1,1))
 
     @property
     def width(self): return self.__width

@@ -83,3 +83,42 @@ class CohenSutherland(ClipStrategyReta):
                 codigo2 = self.calcular_codigo(p2)
             
             return (p1, p2)
+
+class LiangBarsky(ClipStrategyReta):
+    def __init__(self, pmin:Ponto2D, pmax:Ponto2D):
+        super().__init__(pmin, pmax)
+
+    def clip(self, p1, p2):
+        x1, y1 = p1.x, p1.y
+        x2, y2 = p2.x, p2.y
+
+        dx = x2 - x1
+        dy = y2 - y1
+
+        p = [-dx, dx, -dy, dy]
+        q = [x1 - self.pmin.x, self.pmax.x - x1, 
+             y1 - self.pmin.y, self.pmax.y - y1]
+
+        u1, u2 = 0.0, 1.0
+
+        for i in range(4):
+            if p[i] == 0:
+                if q[i] < 0:
+                    return None
+            else:
+                t = q[i] / p[i]
+                if p[i] < 0:
+                    u1 = max(u1, t)
+                else:
+                    u2 = min(u2, t)
+
+        if u1 > u2:
+            return None
+
+        x1_clip = x1 + u1 * dx
+        y1_clip = y1 + u1 * dy
+        x2_clip = x1 + u2 * dx
+        y2_clip = y1 + u2 * dy
+
+        return (Ponto2D(x1_clip, y1_clip), 
+                Ponto2D(x2_clip, y2_clip))
