@@ -2,7 +2,14 @@ from Basics import *
 from typing import *
 from abc import *
 
-class Ponto2D():
+class Forma2D(ABC):
+    def __init__(self): ...
+    @property
+    @abstractmethod
+    def allPontos() -> List[Ponto2D]: ...
+
+
+class Ponto2D(Forma2D):
     def __init__(self, x:float, y:float) -> None:
         if not (type(x) == float or type(x) == int):
             raise TypeError("x is not float nor int")
@@ -70,11 +77,8 @@ class Ponto2D():
         "Ponto com uns (1,1)"
         return Ponto2D(1,1)
 
-class Forma2D(ABC):
-    def __init__(self): ...
     @property
-    @abstractmethod
-    def allPontos() -> List[Ponto2D]: ...
+    def allPontos(self): return [self]
 
 class Linha2D(Forma2D):
     def __init__(self, *pontos:Ponto2D) -> None:
@@ -130,7 +134,14 @@ class Polígono2D(Forma2D):
 
 ########################################################################################
 
-class Ponto3D():
+class Forma3D(ABC):
+    def __init__(self): ...
+    @property
+    @abstractmethod
+    def allPontos() -> Ponto3D: ...
+
+
+class Ponto3D(Forma3D):
     def __init__(self, x:float, y:float, z:float) -> None:
         if not (type(x) == float or type(x) == int): raise TypeError("x is not float nor int")
         if not (type(y) == float or type(y) == int): raise TypeError("y is not float nor int")
@@ -201,11 +212,8 @@ class Ponto3D():
         "Ponto com uns (1,1,1)"
         return Ponto3D(1,1,1)
 
-class Forma3D(ABC):
-    def __init__(self): ...
     @property
-    @abstractmethod
-    def allPontos() -> Ponto3D: ...
+    def allPontos(self): return [self]
 
 class Linha3D(Forma3D):    
     def __init__(self, *pontos:Ponto3D) -> None:

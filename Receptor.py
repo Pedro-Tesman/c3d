@@ -50,8 +50,15 @@ class Receptor():
         formas2D = [] # lista de tupla (forma2D, distância), ordenada no final 
         for object in objetosVistos:
             for forma in object.malha.formas:
-                if type(forma) == Polígono3D: poli = Polígono2D()
+                if type(forma) == Ponto3D: # Caso especial
+                    posRelV = rel3(forma - self.pos, self.rot)
+                    pontoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
+
+                    clipResult = self.clip_ponto(pontoRel)
+                    if clipResult != None: formas2D.append((pontoRel, self.dist_media(self.pos, [forma])))
+                    continue
                 elif type(forma) == Linha3D: poli = Linha2D()
+                elif type(forma) == Polígono3D: poli = Polígono2D()
                 else: 
                     print(f"AVISO: tipo {type(forma)} desconhecido, ignorando")
                     continue                                           
@@ -61,7 +68,7 @@ class Receptor():
                     posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
                     poli.allPontos.append(posiçãoRel)
 
-                if type(poli) == Linha2D: # Clipagem
+                if type(poli) == Linha2D:
                     for i in range(len(poli.allPontos)-1):
                         clipResult = self.clipStrategyReta.clip(poli.allPontos[i], poli.allPontos[i+1])
                         if clipResult != None: p1, p2 = clipResult
@@ -70,12 +77,7 @@ class Receptor():
 
                         lc = Linha2D(p1, p2)
 
-                        média = Ponto3D(0,0,0) # Algorítimo do pintor (para desenhar em ordem correta)
-                        for ponto in forma.allPontos:
-                            média += ponto
-                        média = Ponto3D(média.x/len(forma.allPontos),média.y/len(forma.allPontos),média.z/len(forma.allPontos))
-
-                        formas2D.append((lc, média.distância(self.pos)))
+                        formas2D.append((lc, self.dist_media(self.pos, forma.allPontos)))
                 elif type(poli) == Polígono2D:
                     clipResult = self.clipStrategyPoligono.clip(poli.allPontos)
                     if clipResult != None: pontos = clipResult
@@ -83,19 +85,9 @@ class Receptor():
                         continue
                     poli = Polígono2D(*pontos)
 
-                    média = Ponto3D(0,0,0)
-                    for ponto in forma.allPontos:
-                        média += ponto
-                    média = Ponto3D(média.x/len(forma.allPontos),média.y/len(forma.allPontos),média.z/len(forma.allPontos))
-
-                    formas2D.append((poli, média.distância(self.pos)))
+                    formas2D.append((poli, self.dist_media(self.pos, forma.allPontos)))
                 else: # não clipar
-                    média = Ponto3D(0,0,0)
-                    for ponto in forma.allPontos:
-                        média += ponto
-                    média = Ponto3D(média.x/len(forma.allPontos),média.y/len(forma.allPontos),média.z/len(forma.allPontos))
-
-                    formas2D.append((poli, média.distância(self.pos)))
+                    formas2D.append((poli, self.dist_media(self.pos, forma.allPontos)))
 
 
         formas2D.sort(key=lambda tupla : tupla[1])
@@ -194,3 +186,22 @@ class Receptor():
             distance = 0.000000000001 / distance
 
         return self.tmt*self.cdv*distance - (-self.tmt*self.cdv*distance), self.tmt*self.cdv*distance - (-self.tmt*self.cdv*distance)
+
+    def dist_media(self, pos, pontos) -> float:
+        """ Determina a distância média da forma para ordenar seu desenho no Canvas """
+        média = Ponto3D(0,0,0)
+        for ponto in pontos:
+            média += ponto
+        média = Ponto3D(média.x/len(pontos),média.y/len(pontos),média.z/len(pontos))
+
+        return média.distância(pos)
+
+    def clip_ponto(self, ponto):
+        """Verifica se ponto está dentro da window"""
+        x_min, y_min = 0,0
+        x_max, y_max = 1,1
+    
+        if (x_min <= ponto.x <= x_max and 
+            y_min <= ponto.y <= y_max):
+            return ponto  # Visível
+        return None  # Invisível
