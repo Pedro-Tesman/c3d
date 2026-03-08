@@ -3,14 +3,35 @@ from typing import *
 from abc import *
 
 class Forma2D(ABC):
-    def __init__(self): ...
+    def __init__(self, contorno:str=None, enchimento:str=None): 
+        self.__contorno = contorno if type(contorno) == str else None
+        self.__enchimento = enchimento if type(enchimento) == str else None
+
     @property
     @abstractmethod
     def allPontos() -> List[Ponto2D]: ...
 
+    @property
+    def contorno(self) -> str: 
+        return self.__contorno 
+    @contorno.setter
+    def contorno(self, val) -> str: 
+        self.__contorno = val if type(val) == str else None
+
+    @property
+    def enchimento(self) -> str: 
+        return self.__enchimento
+
+    @enchimento.setter
+    def enchimento(self, val) -> str: 
+        self.__enchimento = val if type(val) == str else None
+
+    def update(self, other):
+        self.__dict__.update(other.__dict__)
 
 class Ponto2D(Forma2D):
-    def __init__(self, x:float, y:float) -> None:
+    def __init__(self, x:float, y:float, contorno:str=None) -> None:
+        super().__init__(contorno)
         if not (type(x) == float or type(x) == int):
             raise TypeError("x is not float nor int")
         if not (type(y) == float or type(y) == int):
@@ -18,7 +39,6 @@ class Ponto2D(Forma2D):
 
         self.__x = x
         self.__y = y
-
     def __str__(self) -> str:
         return f"x={self.x} y={self.y}"
 
@@ -81,7 +101,8 @@ class Ponto2D(Forma2D):
     def allPontos(self): return [self]
 
 class Linha2D(Forma2D):
-    def __init__(self, *pontos:Ponto2D) -> None:
+    def __init__(self, *pontos:Ponto2D, contorno=None) -> None:
+        super().__init__(contorno)
         for ponto in pontos:
             if type(ponto) != Ponto2D:
                 raise TypeError("Argumento pontos espera apenas Ponto2Ds")
@@ -97,10 +118,12 @@ class Linha2D(Forma2D):
         return self.__pontos
 
 class Polígono2D(Forma2D):
-    def __init__(self, *pontos):
+    def __init__(self, *pontos, contorno=None, enchimento=None):
+        super().__init__(contorno, enchimento)
+
         for ponto in pontos: 
             if type(ponto) != Ponto2D: raise TypeError("pontos contém valores não-Ponto2Ds")
-        
+
         self.__vértices = list(pontos)
 
     @staticmethod
@@ -135,14 +158,36 @@ class Polígono2D(Forma2D):
 ########################################################################################
 
 class Forma3D(ABC):
-    def __init__(self): ...
+    def __init__(self, contorno:str=None, enchimento:str=None): 
+        self.__contorno = contorno if type(contorno) == str else None
+        self.__enchimento = enchimento if type(enchimento) == str else None
+
     @property
     @abstractmethod
     def allPontos() -> Ponto3D: ...
 
+    @property
+    def contorno(self) -> str: 
+        return self.__contorno
+    @contorno.setter
+    def contorno(self, val) -> str: 
+        if type(contorno) != str: raise TypeError()
+        self.__contorno = val
+
+    @property
+    def enchimento(self) -> str: 
+        return self.__enchimento 
+    @enchimento.setter
+    def enchimento(self, val) -> str: 
+        self.__enchimento = val if type(val) == str else None
+
+    def update(self, other):
+        self.__dict__.update(other.__dict__)
 
 class Ponto3D(Forma3D):
-    def __init__(self, x:float, y:float, z:float) -> None:
+    def __init__(self, x:float, y:float, z:float, contorno:str=None) -> None:
+        super().__init__(contorno)
+        
         if not (type(x) == float or type(x) == int): raise TypeError("x is not float nor int")
         if not (type(y) == float or type(y) == int): raise TypeError("y is not float nor int")
         if not (type(z) == float or type(z) == int): raise TypeError("z is not float nor int")
@@ -216,7 +261,9 @@ class Ponto3D(Forma3D):
     def allPontos(self): return [self]
 
 class Linha3D(Forma3D):    
-    def __init__(self, *pontos:Ponto3D) -> None:
+    def __init__(self, *pontos:Ponto3D, contorno=None) -> None:
+        super().__init__(contorno)
+
         for ponto in pontos:
             if type(ponto) != Ponto3D:
                 raise TypeError("Argumento pontos espera apenas Ponto3Ds")
@@ -231,7 +278,9 @@ class Linha3D(Forma3D):
         return self.__pontos
 
 class Polígono3D(Forma3D):
-    def __init__(self, *pontos):
+    def __init__(self, *pontos, contorno=None, enchimento=None):
+        super().__init__(contorno, enchimento)
+
         for ponto in pontos: 
             if type(ponto) != Ponto3D: raise TypeError("pontos contém valores não-Ponto3Ds")
         self.__vértices = list(pontos)

@@ -23,12 +23,11 @@ class Canvas(tk.Canvas):
             
 
             if type(forma) == Ponto2D:
-                    self.create_oval(positions[0]-1, positions[1]-1, positions[0]+1, positions[1]+1)
-
+                    self.create_oval(positions[0]-1, positions[1]-1, positions[0]+1, positions[1]+1, outline=forma.contorno)
             if type(forma) == Linha2D:
-                self.create_line(*positions)
+                self.create_line(*positions, outline=forma.contorno)
             elif type(forma) == Polígono2D:
-                self.create_polygon(*positions)
+                self.create_polygon(*positions, outline=forma.contorno, fill=forma.enchimento)
         
         self.create_line((1,1), (self.width, 1), (self.width, self.height), (1, self.height), (1,1))
 

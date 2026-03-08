@@ -50,47 +50,40 @@ class Receptor():
         formas2D = [] # lista de tupla (forma2D, distância), ordenada no final 
         for object in objetosVistos:
             for forma in object.malha.formas:
-                if type(forma) == Ponto3D: # Caso especial
-                    posRelV = rel3(forma - self.pos, self.rot)
+                if type(forma) == Ponto3D:
+                    posRelV = rel3(forma - self.pos, self.rot) 
                     pontoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
 
                     clipResult = self.clip_ponto(pontoRel)
                     if clipResult != None: formas2D.append((pontoRel, self.dist_media(self.pos, [forma])))
+                elif type(forma) == Linha3D:
+                    pontos2d = []
+                    for vértice in forma.allPontos: 
+                        posRelV = rel3(vértice - self.pos, self.rot)
+                        posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
+                        pontos2d.append(posiçãoRel)
+
+                    for i in range(len(pontos2d)-1):
+                        clipResult = self.clipStrategyReta.clip(pontos2d[i], pontos2d[i+1])
+                        if clipResult != None: 
+                            lc = Linha2D(*clipResult, contorno=forma.contorno)
+                            formas2D.append((lc, self.dist_media(self.pos, (forma.allPontos[i], forma.allPontos[i+1]))))
+                elif type(forma) == Polígono3D:
+                    pontos2d = []
+                    for vértice in forma.allPontos: 
+                        posRelV = rel3(vértice - self.pos, self.rot)
+                        posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
+                        pontos2d.append(posiçãoRel)
+
+                    clipResult = self.clipStrategyPoligono.clip(pontos2d)
+                    if clipResult != None: 
+                        poli = Polígono2D(*clipResult, contorno=forma.contorno, enchimento=forma.enchimento)
+                        formas2D.append((poli, self.dist_media(self.pos, forma.allPontos)))
+                else:
+                    print(f"Ignorando objeto desconhecido!") 
                     continue
-                elif type(forma) == Linha3D: poli = Linha2D()
-                elif type(forma) == Polígono3D: poli = Polígono2D()
-                else: 
-                    print(f"AVISO: tipo {type(forma)} desconhecido, ignorando")
-                    continue                                           
 
-                for vértice in forma.allPontos: # Projeção
-                    posRelV = rel3(vértice - self.pos, self.rot)
-                    posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
-                    poli.allPontos.append(posiçãoRel)
-
-                if type(poli) == Linha2D:
-                    for i in range(len(poli.allPontos)-1):
-                        clipResult = self.clipStrategyReta.clip(poli.allPontos[i], poli.allPontos[i+1])
-                        if clipResult != None: p1, p2 = clipResult
-                        else: 
-                            continue
-
-                        lc = Linha2D(p1, p2)
-
-                        formas2D.append((lc, self.dist_media(self.pos, forma.allPontos)))
-                elif type(poli) == Polígono2D:
-                    clipResult = self.clipStrategyPoligono.clip(poli.allPontos)
-                    if clipResult != None: pontos = clipResult
-                    else: 
-                        continue
-                    poli = Polígono2D(*pontos)
-
-                    formas2D.append((poli, self.dist_media(self.pos, forma.allPontos)))
-                else: # não clipar
-                    formas2D.append((poli, self.dist_media(self.pos, forma.allPontos)))
-
-
-        formas2D.sort(key=lambda tupla : tupla[1])
+        formas2D.sort(key=lambda tupla : tupla[1], reverse=True)
 
         return [obj[0] for obj in formas2D]
 

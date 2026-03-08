@@ -21,6 +21,8 @@ quadrado_impossivel = Malha([Polígono3D(
             Ponto3D(-2,2, 0),
             Ponto3D(2,2, 0),
             Ponto3D(2,-2, 0),
+            contorno="#FF0000",
+            enchimento="#00FFFF"
             )])
 quase_pentagono = Malha([Polígono3D(
             Ponto3D(-1,-1, 0),
