@@ -1,10 +1,11 @@
 from Espaço import *
+from ClipStrategy import *
 
 class Receptor():
     """ Representa a "câmera" do programa, que captura os objetos visíveis
         e os projeta para formas bidimensionais a serem desenhadas pelo Canvas.
     """
-    def __init__(self, pos:Ponto3D, rot:Ponto3D, esp:Espaço, cdv:float, ddv:float, tmt:float=0.5):
+    def __init__(self, pos:Ponto3D, rot:Ponto3D, esp:Espaço, cdv:float, ddv:float, tmt:float, clipStrategyReta:ClipStrategyReta):
         """
             pos = Posição inicial do receptor
             rot = Rotação do programa
@@ -12,6 +13,7 @@ class Receptor():
             cdv = Campo de visão
             ddv = Distância de visão
             tmt = Tamanho da tela (ou Viewport)
+            clipStrategy = Stratégia de clipagem
         """
 
         if type(pos) != Ponto3D: raise TypeError()
@@ -20,6 +22,7 @@ class Receptor():
         if type(cdv) != float and type(cdv) != int: raise TypeError()
         if type(ddv) != float and type(ddv) != int: raise TypeError()
         if type(tmt) != float and type(tmt) != int: raise TypeError()
+#        if not (type(clipStrategyReta) is ClipStrategyReta): raise TypeError()
 
         self.__pos = pos
         self.__rot = rot
@@ -27,19 +30,20 @@ class Receptor():
         self.__cdv = cdv
         self.__ddv = ddv
         self.__tmt = tmt
+        self.__clipStrategyReta = clipStrategyReta
 
     def worldToScreenRender(self) -> list[Forma2D]:
         """
             Responsável por transformar os objetos do mundo tridimensional no
             seu campo de visão em uma representação dele sobre sua tela bidimensional.
         """
-        objetosVistos = []
-        for object in self.esp.objetos:
-            for forma in object.malha.formas:
-                for vértice in forma.allPontos:
-                    if Polígono3D.estáEmÁrea(self.view, vértice):
-                        objetosVistos.append(object)
-                        break
+        objetosVistos = self.esp.objetos
+#        for object in self.esp.objetos:
+#            for forma in object.malha.formas:
+#                for vértice in forma.allPontos:
+#                    if Polígono3D.estáEmÁrea(self.view, vértice):
+#                        objetosVistos.append(object)
+#                        break
 
         formas2D = [] # lista de tupla (forma2D, distância), ordenada no final 
         for object in objetosVistos:
@@ -48,12 +52,29 @@ class Receptor():
                 elif type(forma) == Linha3D: poli = Linha2D()
                 else: 
                     print(f"AVISO: tipo {type(forma)} desconhecido, ignorando")
-                    continue
+                    continue                                           
 
-                for vértice in forma.allPontos:
+                for vértice in forma.allPontos: 
                     posRelV = rel3(vértice - self.pos, self.rot)
                     posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
                     poli.allPontos.append(posiçãoRel)
+
+                if type(poli) == Linha2D:
+                    for i in range(len(poli.allPontos)-1):
+                        média = Ponto3D(0,0,0)
+                        for ponto in forma.allPontos:
+                            média += ponto
+                        média = Ponto3D(média.x/len(forma.allPontos),média.y/len(forma.allPontos),média.z/len(forma.allPontos))
+
+                        clipResult = self.clipStrategyReta.clip(poli.allPontos[i], poli.allPontos[i+1])
+                        if clipResult != None: p1, p2 = clipResult
+                        else: 
+                            continue
+
+                        lc = Linha2D(p1, p2)
+                        print(lc)
+                        formas2D.append((lc, média.distância(self.pos)))
+                    continue
 
                 média = Ponto3D(0,0,0)
                 for ponto in forma.allPontos:
@@ -107,6 +128,13 @@ class Receptor():
     @tmt.setter
     def tmt(self, value):
         self.__tmt = value
+
+    @property
+    def clipStrategyReta(self):
+        return self.__clipStrategyReta
+    @clipStrategyReta.setter
+    def clipStrategyReta(self, value):
+        self.__clipStrategyReta = value
 
     @property
     def view(self):

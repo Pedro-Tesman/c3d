@@ -21,7 +21,7 @@ class Canvas(tk.Canvas):
                 positions.append((1-ponto.x)*self.width)
                 positions.append((1-ponto.y)*self.height)
             
-            if type(forma) == Linha2D: 
+            if type(forma) == Linha2D:
                 self.create_line(*positions)
             elif type(forma) == Polígono2D:
                 self.create_polygon(*positions)

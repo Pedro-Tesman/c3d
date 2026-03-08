@@ -6,7 +6,7 @@ app = tk.Tk()
 
 c = Canvas(app)
 e = Espaço()
-r = Receptor(Ponto3D(0,0,-6),Ponto3D(0,0,0), e,1,300,0.5)
+r = Receptor(Ponto3D(0,0,-6),Ponto3D(0,0,0), e,1,300,0.5, CohenSutherland(Ponto2D.zero(), Ponto2D.one()))
 
 quadrado_impossivel = Malha([Polígono3D(
             Ponto3D(-2,-2, 0),

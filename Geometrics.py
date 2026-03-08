@@ -61,13 +61,11 @@ class Ponto2D():
         self.__y = value
     
     @classmethod
-    @property
     def zero(cls) -> Ponto2D:
         "Ponto zerado (0,0)"
         return Ponto2D(0,0)
 
     @classmethod
-    @property
     def one(cls) -> Ponto2D:
         "Ponto com uns (1,1)"
         return Ponto2D(1,1)
