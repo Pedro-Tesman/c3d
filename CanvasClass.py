@@ -5,7 +5,7 @@ from typing import *
 
 class Canvas(tk.Canvas):
     """ Classe que representa a janela do programa """
-    def __init__(self, app, width=500,height=500) -> None:
+    def __init__(self, app, width=700,height=700) -> None:
         super().__init__(app,width=width,height=height)
         self.__width = width
         self.__height = height

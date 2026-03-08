@@ -1,6 +1,7 @@
 from CanvasClass import *
 from Geometrics import *
 from Receptor import *
+from DescritorOBJ import *
 
 app = tk.Tk()
 
@@ -13,8 +14,8 @@ r = Receptor(
     cdv=1,
     ddv=300,
     tmt=0.5, 
-    clipStrategyReta    =   LiangBarsky(Ponto2D.one()*1/4, Ponto2D.one()*3/4),
-    clipStrategyPoligono=   SutherlandHodgman(Ponto2D.one()*1/4, Ponto2D.one()*3/4)
+    clipStrategyReta    =   LiangBarsky(Ponto2D.zero(), Ponto2D.one()),
+    clipStrategyPoligono=   SutherlandHodgman(Ponto2D.zero(), Ponto2D.one())
     )
 quadrado_impossivel = Malha([Polígono3D(
             Ponto3D(-2,-2, 0),
@@ -51,7 +52,7 @@ cubao = Malha([Polígono3D(
             Ponto3D(2, 2, 1),
             )])
 
-ponto_final = Malha([Ponto3D(0,0,0)])
+#ponto_final = Malha([Ponto3D(0,0,0)])
 
 obj = Objeto(quadrado_impossivel, Ponto3D(2,2,2), Ponto3D.zero(), Ponto3D.one())
 obj1 = Objeto(quase_pentagono, Ponto3D.zero(), Ponto3D(0,math.pi/4,math.pi/4), Ponto3D.one())
@@ -64,6 +65,12 @@ e.addObjeto(obj1)
 e.addObjeto(obj2)
 e.addObjeto(obj3)
 e.addObjeto(obj4)
+
+text = DescritorOBJ.objetos_para_obj(e.objetos)
+
+retorno = DescritorOBJ.obj_para_objeto(text)
+
+for i in retorno: e.addObjeto(i)
 
 c.drawn(r.worldToScreenRender())
 

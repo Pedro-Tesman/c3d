@@ -6,16 +6,18 @@ class Objeto():
         de formas3D, e um conjunto de transformadas a serem aplicadas nessa malha a fim
         de modificar sua aparência na cena. 
     """
-    def __init__(self, malha:Malha, posicao:Ponto3D, rotacao:Ponto3D, escala:Ponto3D):
-        if type(malha) != Malha: raise TypeError()
-        if type(posicao) != Ponto3D: raise TypeError()
-        if type(rotacao) != Ponto3D: raise TypeError()
-        if type(escala) != Ponto3D: raise TypeError()
+    def __init__(self, malha:Malha, posicao:Ponto3D, rotacao:Ponto3D, escala:Ponto3D, label:str="Label"):
+        if type(malha) != Malha != None: raise TypeError()
+        if type(posicao) != Ponto3D != None: raise TypeError()
+        if type(rotacao) != Ponto3D != None: raise TypeError()
+        if type(escala) != Ponto3D != None: raise TypeError()
+        if type(label) != str != None: raise TypeError()
 
         self.__malha = malha
         self.__posicao = posicao
         self.__rotacao = rotacao
         self.__escala = escala
+        self.__label = label
 
     @property
     def malha(self):
@@ -43,6 +45,11 @@ class Objeto():
         self.__malha = value
 
     @property
+    def malhaPura(self):
+        """ Retorna a malha sem transformações """
+        return self.__malha
+
+    @property
     def posicao(self):
         return self.__posicao
     @posicao.setter
@@ -62,3 +69,10 @@ class Objeto():
     @escala.setter
     def escala(self, value):
         self.__escala = value
+
+    @property
+    def label(self):
+        return self.__label
+    @label.setter
+    def label(self, value):
+        self.__label = value
