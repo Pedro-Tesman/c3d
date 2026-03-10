@@ -178,7 +178,7 @@ class Receptor():
             distance = math.copysign(distance,1)
             distance = 0.000000000001 / distance
 
-        return self.tmt*self.cdv*distance - (-self.tmt*self.cdv*distance), self.tmt*self.cdv*distance - (-self.tmt*self.cdv*distance)
+        return self.tmt*self.cdv*distance, self.tmt*self.cdv*distance
 
     def dist_media(self, pos, pontos) -> float:
         """ Determina a distância média da forma para ordenar seu desenho no Canvas """
