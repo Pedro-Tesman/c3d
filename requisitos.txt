@@ -21,9 +21,9 @@ Requisitos acima na GUI
 
 1.3
 
- ?Sistema de Coordenadas Normalizado (SCN) ou o Sistema de Coordenadas do Plano de Projeção (PPC).
- ?Atualize a translação e o zoom da window tendo em vista o novo sistema de coordenadas. A translação em particular, tanto da window quanto dos objetos, deve levar em conta sempre o "para cima" do ponto de vista do usuário.
- ?Implemente a rotação implementando o algoritmo para gerar a descrição no sistema de coordenadas escolhido.
+    Sistema de Coordenadas Normalizado (SCN) ou o Sistema de Coordenadas do Plano de Projeção (PPC).
+    Atualize a translação e o zoom da window tendo em vista o novo sistema de coordenadas. A translação em particular, tanto da window quanto dos objetos, deve levar em conta sempre o "para cima" do ponto de vista do usuário.
+    Implemente a rotação implementando o algoritmo para gerar a descrição no sistema de coordenadas escolhido.
 Atualize a interface da aplicação para que o usuário possa rotacionar a window também. Como a rotação é sempre ao redor do centro da window, basta um campo para colocar o ângulo de rotação.
 
 1.4

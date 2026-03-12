@@ -11,11 +11,11 @@ r = Receptor(
     pos=Ponto3D(0,0,-6),
     rot=Ponto3D(0,0,0), 
     esp=e,
-    cdv=1,
+    cdv=29,
     ddv=300,
     tmt=0.5, 
-    clipStrategyReta    =   LiangBarsky(Ponto2D.zero(), Ponto2D.one()),
-    clipStrategyPoligono=   SutherlandHodgman(Ponto2D.zero(), Ponto2D.one())
+    clipStrategyReta    =   LiangBarsky(-Ponto2D.one(), Ponto2D.one()),
+    clipStrategyPoligono=   SutherlandHodgman(-Ponto2D.one(), Ponto2D.one())
     )
 quadrado_impossivel = Malha([Polígono3D(
             Ponto3D(-2,-2, 0),
@@ -52,7 +52,7 @@ cubao = Malha([Polígono3D(
             Ponto3D(2, 2, 1),
             )])
 
-#ponto_final = Malha([Ponto3D(0,0,0)])
+ponto_final = Malha([Ponto3D(0,0,0)])
 
 obj = Objeto(quadrado_impossivel, Ponto3D(2,2,2), Ponto3D.zero(), Ponto3D.one())
 obj1 = Objeto(quase_pentagono, Ponto3D.zero(), Ponto3D(0,math.pi/4,math.pi/4), Ponto3D.one())
@@ -66,11 +66,13 @@ e.addObjeto(obj2)
 e.addObjeto(obj3)
 e.addObjeto(obj4)
 
-text = DescritorOBJ.objetos_para_obj(e.objetos)
+#text = DescritorOBJ.objetos_para_obj(e.objetos)
 
-retorno = DescritorOBJ.obj_para_objeto(text)
+#retorno = DescritorOBJ.obj_para_objeto(text)
 
-for i in retorno: e.addObjeto(i)
+#e.objetos.clear()
+
+#for i in retorno: e.addObjeto(i)
 
 c.drawn(r.worldToScreenRender())
 

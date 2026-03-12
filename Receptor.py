@@ -35,57 +35,105 @@ class Receptor():
         self.__clipStrategyPoligono = clipStrategyPoligono
 
     def worldToScreenRender(self) -> list[Forma2D]:
-        """
-            Responsável por transformar os objetos do mundo tridimensional no
-            seu campo de visão em uma representação dele sobre sua tela bidimensional.
-        """
         objetosVistos = self.esp.objetos
-#        for object in self.esp.objetos:
-#            for forma in object.malha.formas:
-#                for vértice in forma.allPontos:
-#                    if Polígono3D.estáEmÁrea(self.view, vértice):
-#                        objetosVistos.append(object)
-#                        break
+        formas2D = []
 
-        formas2D = [] # lista de tupla (forma2D, distância), ordenada no final 
-        for object in objetosVistos:
-            for forma in object.malha.formas:
-                if type(forma) == Ponto3D:
-                    posRelV = rel3(forma - self.pos, self.rot) 
-                    pontoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
+        for obj in objetosVistos:
+            for forma in obj.malha.formas:
+                if isinstance(forma, Ponto3D):
+                    self._processar_ponto(forma, obj, formas2D)
+                elif isinstance(forma, Linha3D):
+                    self._processar_linha(forma, obj, formas2D)
+                elif isinstance(forma, Polígono3D):
+                    self._processar_poligono(forma, obj, formas2D)
 
-                    clipResult = self.clip_ponto(pontoRel)
-                    if clipResult != None: formas2D.append((pontoRel, self.dist_media(self.pos, [forma])))
-                elif type(forma) == Linha3D:
-                    pontos2d = []
-                    for vértice in forma.allPontos: 
-                        posRelV = rel3(vértice - self.pos, self.rot)
-                        posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
-                        pontos2d.append(posiçãoRel)
+        formas2D.sort(key=lambda x: x[1], reverse=True)
+        return [f for f, _ in formas2D]
 
-                    for i in range(len(pontos2d)-1):
-                        clipResult = self.clipStrategyReta.clip(pontos2d[i], pontos2d[i+1])
-                        if clipResult != None: 
-                            lc = Linha2D(*clipResult, contorno=forma.contorno)
-                            formas2D.append((lc, self.dist_media(self.pos, (forma.allPontos[i], forma.allPontos[i+1]))))
-                elif type(forma) == Polígono3D:
-                    pontos2d = []
-                    for vértice in forma.allPontos: 
-                        posRelV = rel3(vértice - self.pos, self.rot)
-                        posiçãoRel = Ponto2D((posRelV.x/self.viewAreaAtDimesion(posRelV.z)[0]+0.5), (posRelV.y/self.viewAreaAtDimesion(posRelV.z)[1]+0.5))
-                        pontos2d.append(posiçãoRel)
+    def _para_ppc(self, ponto: Ponto3D) -> tuple[Ponto2D, float]:
+        """Converte ponto do mundo para PPC (coordenadas -1 a 1) e retorna (Ponto2D, distância)"""
+        # Espaço da câmera
+        p_cam = rel3(ponto - self.pos, self.rot)
+        z = p_cam.z
+        if z <= 0:
+            return None  # atrás da câmera
 
-                    clipResult = self.clipStrategyPoligono.clip(pontos2d)
-                    if clipResult != None: 
-                        poli = Polígono2D(*clipResult, contorno=forma.contorno, enchimento=forma.enchimento)
-                        formas2D.append((poli, self.dist_media(self.pos, forma.allPontos)))
-                else:
-                    print(f"Ignorando objeto desconhecido!") 
-                    continue
+        # Fator de projeção (tamanho da área de projeção na distância z)
+        largura, altura = self.viewAreaAtDimesion(z)
+        half_w = largura / 2
+        half_h = altura / 2
 
-        formas2D.sort(key=lambda tupla : tupla[1], reverse=True)
+        # Coordenadas PPC
+        x_ppc = p_cam.x / half_w
+        y_ppc = p_cam.y / half_h
+        return Ponto2D(x_ppc, y_ppc), p_cam.distância(Ponto3D.zero())
 
-        return [obj[0] for obj in formas2D]
+    def _ppc_para_viewport(self, ponto_ppc: Ponto2D) -> Ponto2D:
+        """Converte PPC (-1 a 1) para viewport (0 a 1)"""
+        return Ponto2D(
+            (ponto_ppc.x + 1) / 2,
+            (ponto_ppc.y + 1) / 2
+        )
+
+    def _processar_ponto(self, forma: Ponto3D, obj, formas2D):
+        res = self._para_ppc(forma)
+        if res is None:
+            return
+        ponto_ppc, dist = res
+
+        # Clipping em PPC
+        if self._clip_ponto_ppc(ponto_ppc):
+            ponto_view = self._ppc_para_viewport(ponto_ppc)
+            formas2D.append((ponto_view, dist))
+
+    def _processar_linha(self, forma: Linha3D, obj, formas2D):
+        pontos_ppc = []
+        dists = []
+        for v in forma.allPontos:
+            res = self._para_ppc(v)
+            if res is None:
+                return  # linha com ponto atrás? melhor tratar segmento a segmento
+            p_ppc, d = res
+            pontos_ppc.append(p_ppc)
+            dists.append(d)
+
+        # Calcula distância média para ordenação
+        dist_media = sum(dists) / len(dists)
+
+        # Segmentos da linha (considerando que linha pode ter vários pontos)
+        for i in range(len(pontos_ppc)-1):
+            clip_result = self.clipStrategyReta.clip(
+                pontos_ppc[i], pontos_ppc[i+1]
+            )
+            if clip_result:
+                p1_ppc, p2_ppc = clip_result
+                p1_view = self._ppc_para_viewport(p1_ppc)
+                p2_view = self._ppc_para_viewport(p2_ppc)
+                linha2d = Linha2D(p1_view, p2_view, contorno=forma.contorno)
+                formas2D.append((linha2d, dist_media))
+
+    def _processar_poligono(self, forma: Polígono3D, obj, formas2D):
+        pontos_ppc = []
+        dists = []
+        for v in forma.allPontos:
+            res = self._para_ppc(v)
+            if res is None:
+                return
+            p_ppc, d = res
+            pontos_ppc.append(p_ppc)
+            dists.append(d)
+
+        dist_media = sum(dists) / len(dists)
+
+        clip_result = self.clipStrategyPoligono.clip(pontos_ppc)
+        if clip_result:
+            pontos_view = [self._ppc_para_viewport(p) for p in clip_result]
+            poli2d = Polígono2D(*pontos_view, contorno=forma.contorno, enchimento=forma.enchimento)
+            formas2D.append((poli2d, dist_media))
+
+    def _clip_ponto_ppc(self, ponto_ppc: Ponto2D) -> bool:
+        """Clipping de ponto em PPC (janela -1 a 1)"""
+        return -1 <= ponto_ppc.x <= 1 and -1 <= ponto_ppc.y <= 1
 
     @property
     def pos(self):
@@ -188,13 +236,3 @@ class Receptor():
         média = Ponto3D(média.x/len(pontos),média.y/len(pontos),média.z/len(pontos))
 
         return média.distância(pos)
-
-    def clip_ponto(self, ponto):
-        """Verifica se ponto está dentro da window"""
-        x_min, y_min = 0,0
-        x_max, y_max = 1,1
-    
-        if (x_min <= ponto.x <= x_max and 
-            y_min <= ponto.y <= y_max):
-            return ponto  # Visível
-        return None  # Invisível
