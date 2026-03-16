@@ -171,7 +171,7 @@ class Forma3D(ABC):
         return self.__contorno
     @contorno.setter
     def contorno(self, val) -> str: 
-        if type(contorno) != str: raise TypeError()
+        if type(val) != str: raise TypeError()
         self.__contorno = val
 
     @property

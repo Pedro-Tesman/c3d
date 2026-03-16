@@ -10,6 +10,11 @@ class Espaço():
 
         self.__objetos.append(obj)
 
+    def removeObjeto(self, obj:Objeto):
+        if type(obj) != Objeto: raise TypeError("'obj' não é do tipo Objeto")
+        
+        self.__objetos.remove(obj)
+    
     @property
     def objetos(self) -> List[Objeto]:
         return self.__objetos
