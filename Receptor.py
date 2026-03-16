@@ -91,6 +91,7 @@ class Receptor():
         dists = []
         for v in forma.allPontos:
             res = self._para_ppc(v)
+            print(res)
             if res is None:
                 return  # linha com ponto atrás? melhor tratar segmento a segmento
             p_ppc, d = res

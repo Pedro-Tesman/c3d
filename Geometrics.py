@@ -87,6 +87,9 @@ class Ponto2D(Forma2D):
             raise TypeError("value is not float nor int")
         self.__y = value
     
+    def __str__(self):
+        return str(self.x) + "/" + str(self.y)
+
     @classmethod
     def zero(cls) -> Ponto2D:
         "Ponto zerado (0,0)"
@@ -110,13 +113,214 @@ class Linha2D(Forma2D):
         self.__pontos = list(pontos)
 
     @property
-    def pontos(self) -> Ponto2D:
-        return self.__pontos
-
-    @property
     def allPontos(self) -> Ponto2D:
         return self.__pontos
 
+class Curva2D(Linha2D):
+    def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int, subdivs:int) -> None:
+        super().__init__(*pontos, contorno=contorno)
+        if type(subdivs) != int:
+            raise TypeError()
+        if type(gpoints) != int:
+            raise TypeError()
+        
+        self.__gpoints = gpoints
+        self.__subdivs = subdivs
+
+    @property
+    def cpoints(self) -> Ponto2D: 
+        return self.__cpoints
+    @cpoints.setter
+    def cpoints(self, val) -> Ponto2D: 
+        if type(cpoints) != Ponto2D: raise TypeError()
+        self.__cpoints = val
+
+    @property
+    def gpoints(self) -> int: 
+        return self.__gpoints
+    @gpoints.setter
+    def gpoints(self, val) -> int: 
+        if type(gpoints) != int: raise TypeError()
+        self.__gpoints = val
+
+    @property
+    def subdivs(self) -> int: 
+        return self.__subdivs
+    @subdivs.setter
+    def subdivs(self, val) -> int: 
+        if type(subdivs) != int: raise TypeError()
+        self.__subdivs = val
+
+class Bezier2D(Curva2D):
+    def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int, subdivs:int):
+        super().__init__(*pontos, contorno=contorno, gpoints=gpoints, subdivs=subdivs)
+
+    @property
+    def allPontos(self) -> Ponto2D:
+        pontos = super().allPontos
+        if len(pontos) < 4:
+            raise ValueError("mínimo de 4 pontos para uma curva de Bézier")
+        
+        linhas_resultado = []
+        
+        # Para cada conjunto de 4 pontos consecutivos (P0,P1,P2,P3)
+        for i in range(len(pontos) - 3):
+            p0 = pontos[i]
+            p1 = pontos[i + 1]
+            p2 = pontos[i + 2]
+            p3 = pontos[i + 3]
+            
+            # Gera pontos da curva de Bézier cúbica
+            pontos_curva = []
+            
+            for j in range(super().gpoints + 1):
+                t = j / super().gpoints
+                
+                # Fórmula de Bézier cúbica: (1-t)³P0 + 3(1-t)²tP1 + 3(1-t)t²P2 + t³P3
+                x = (1-t)**3 * p0.x + 3*(1-t)**2*t * p1.x + 3*(1-t)*t**2 * p2.x + t**3 * p3.x
+                y = (1-t)**3 * p0.y + 3*(1-t)**2*t * p1.y + 3*(1-t)*t**2 * p2.y + t**3 * p3.y
+                
+                pontos_curva.append(Ponto2D(x, y))
+                    
+        return pontos_curva
+
+class BSpline2D(Curva2D):
+    def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int, subdivs:int):
+        super().__init__(*pontos, contorno=contorno, gpoints=gpoints, subdivs=subdivs)
+        
+    # Matriz de geometria da B-Spline uniforme cúbica
+    # Para B-Spline: Q(t) = [t³ t² t 1] * M_bspline * [Pi Pi+1 Pi+2 Pi+3]ᵀ
+    # Onde M_bspline = 1/6 * [ -1  3 -3  1 ]
+    #                           [  3 -6  3  0 ]
+    #                           [ -3  0  3  0 ]
+    #                           [  1  4  1  0 ]
+    MATRIZ = [
+        [-1,  3, -3,  1],
+        [ 3, -6,  3,  0],
+        [-3,  0,  3,  0],
+        [ 1,  4,  1,  0]
+    ]
+    FATOR = 1/6  # Fator de escala 1/6
+    
+    def calcular_coeficientes(self, segmento: int) -> Tuple[Ponto2D, Ponto2D, Ponto2D, Ponto2D]:
+        """
+        Calcula os coeficientes A, B, C, D para o segmento 'segmento'.
+        
+        Para B-Spline: Q(t) = A*t³ + B*t² + C*t + D
+        Onde t ∈ [0,1]
+        
+        Args:
+            segmento: Índice do segmento (0 a n-4)
+        
+        Returns:
+            Tupla (A, B, C, D) onde cada um é Ponto2D
+        """
+        # Pontos de controle deste segmento: Pi, Pi+1, Pi+2, Pi+3
+        i = segmento
+        P = super().allPontos[i:i+4]
+        
+        # Inicializa coeficientes como pontos (0,0)
+        A = Ponto2D(0, 0)
+        B = Ponto2D(0, 0)
+        C = Ponto2D(0, 0)
+        D = Ponto2D(0, 0)
+        
+        # Calcula coeficientes: [A B C D]ᵀ = (1/6) * M * [P0 P1 P2 P3]ᵀ
+        for j in range(4):  # Para cada linha da matriz M
+            # Cada coeficiente é combinação linear dos pontos de controle
+            A.x += self.MATRIZ[0][j] * P[j].x
+            A.y += self.MATRIZ[0][j] * P[j].y
+            
+            B.x += self.MATRIZ[1][j] * P[j].x
+            B.y += self.MATRIZ[1][j] * P[j].y
+            
+            C.x += self.MATRIZ[2][j] * P[j].x
+            C.y += self.MATRIZ[2][j] * P[j].y
+            
+            D.x += self.MATRIZ[3][j] * P[j].x
+            D.y += self.MATRIZ[3][j] * P[j].y
+        
+        # Aplica fator 1/6
+        A = A * self.FATOR
+        B = B * self.FATOR
+        C = C * self.FATOR
+        D = D * self.FATOR
+        
+        return A, B, C, D
+    
+    def forward_differences(self, A: Ponto2D, B: Ponto2D, C: Ponto2D, D: Ponto2D, 
+                           delta: float = 0.01) -> List[Ponto2D]:
+        """
+        Gera pontos da curva usando o método das diferenças adiante.
+        
+        O método das diferenças adiante é baseado na ideia de que:
+        f(t+δ) = f(t) + Δf(t)
+        Δf(t) = f(t+δ) - f(t)
+        
+        Para um polinômio cúbico f(t) = A*t³ + B*t² + C*t + D:
+        
+        Δf(t)   = 3Aδt² + (3Aδ² + 2Bδ)t + (Aδ³ + Bδ² + Cδ)
+        Δ²f(t)  = 6Aδ²t + (6Aδ³ + 2Bδ²)
+        Δ³f(t)  = 6Aδ³ (constante!)
+        
+        Args:
+            A, B, C, D: Coeficientes do polinômio
+            delta: Passo (geralmente 0.01 para boa precisão)
+        
+        Returns:
+            Lista de pontos da curva
+        """
+        # Inicializa valores no ponto t=0
+        f = D  # f(0) = D
+        
+        # Calcula as diferenças iniciais
+        # Δf(0) = Aδ³ + Bδ² + Cδ
+        delta_f = A * (delta**3) + B * (delta**2) + C * delta
+        
+        # Δ²f(0) = 6Aδ³ + 2Bδ²
+        delta2_f = A * (6 * delta**3) + B * (2 * delta**2)
+        
+        # Δ³f(0) = 6Aδ³ (constante!)
+        delta3_f = A * (6 * delta**3)
+        
+        # Lista de pontos começa com f(0)
+        pontos = [f]
+        
+        # Gera pontos para t = δ, 2δ, 3δ, ..., 1
+        t = delta
+        while t <= 1.0 + delta/2:  # +delta/2 para evitar erros de ponto flutuante
+            # Atualiza f usando forward differences
+            f = f + delta_f
+            delta_f = delta_f + delta2_f
+            delta2_f = delta2_f + delta3_f
+            # delta3_f permanece constante
+            
+            pontos.append(f)
+            t += delta
+        
+        return pontos
+    
+    @property
+    def allPontos(self) -> List[Ponto2D]:
+        pontos_totais = []
+        delta = 0.01
+
+        # Para cada segmento (0 a n-4)
+        for segmento in range(len(super().allPontos) - 3):
+            # Calcula coeficientes do segmento
+            A, B, C, D = self.calcular_coeficientes(segmento)
+            
+            # Gera pontos do segmento usando forward differences
+            pontos_segmento = self.forward_differences(A, B, C, D, delta)
+            
+            # Adiciona à lista total (remove último ponto para não duplicar)
+            if segmento > 0:
+                pontos_totais.extend(pontos_segmento[1:])
+            else:
+                pontos_totais.extend(pontos_segmento)
+        
+        return pontos_totais
+    
 class Polígono2D(Forma2D):
     def __init__(self, *pontos, contorno=None, enchimento=None):
         super().__init__(contorno, enchimento)
@@ -148,12 +352,8 @@ class Polígono2D(Forma2D):
             return False
 
     @property
-    def vértices(self) -> List[Ponto2D]:
-        return self.__vértices
-
-    @property
     def allPontos(self) -> List[Ponto2D]:
-        return self.vértices
+        return self.__vértices
 
 ########################################################################################
 
@@ -165,6 +365,10 @@ class Forma3D(ABC):
     @property
     @abstractmethod
     def allPontos() -> Ponto3D: ...
+
+    @property
+    def allPontosR(self) -> Ponto3D: 
+        return self.allPontos
 
     @property
     def contorno(self) -> str: 
@@ -276,6 +480,194 @@ class Linha3D(Forma3D):
     @property
     def allPontos(self) -> Ponto3D:
         return self.__pontos
+
+class Curva3D(Linha3D):
+    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int, subdivs:int) -> None:
+        super().__init__(*pontos, contorno=contorno)
+        if type(subdivs) != int:
+            raise TypeError()
+        if type(gpoints) != int:
+            raise TypeError()
+        
+        self.__gpoints = gpoints
+        self.__subdivs = subdivs
+
+    @property
+    def cpoints(self) -> Ponto3D: 
+        return self.pontos
+    @cpoints.setter
+    def cpoints(self, val) -> Ponto3D: 
+        if type(cpoints) != Ponto3D: raise TypeError()
+        self.pontos = val
+
+    @property
+    def allPontosR(self) -> Ponto3D: 
+        return self.pontos
+
+    @property
+    def gpoints(self) -> int: 
+        return self.__gpoints
+    @gpoints.setter
+    def gpoints(self, val) -> int: 
+        if type(gpoints) != int: raise TypeError()
+        self.__gpoints = val
+
+class Bezier3D(Curva3D):
+    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int, subdivs:int):
+        super().__init__(*pontos, contorno=contorno, gpoints=gpoints, subdivs=subdivs)
+
+    @property
+    def allPontos(self) -> Ponto3D:
+        pontos = super().allPontos
+        if len(pontos) < 4:
+            raise ValueError("mínimo de 4 pontos para uma curva de Bézier")
+        
+        linhas_resultado = []
+        
+        # Para cada conjunto de 4 pontos consecutivos (P0,P1,P2,P3)
+        for i in range(len(pontos) - 3):
+            p0 = pontos[i]
+            p1 = pontos[i + 1]
+            p2 = pontos[i + 2]
+            p3 = pontos[i + 3]
+            
+            # Gera pontos da curva de Bézier cúbica
+            pontos_curva = []
+            
+            for j in range(super().gpoints + 1):
+                t = j / super().gpoints
+
+                # Fórmula de Bézier cúbica: (1-t)³P0 + 3(1-t)²tP1 + 3(1-t)t²P2 + t³P3
+                x = (1-t)**3 * p0.x + 3*(1-t)**2*t * p1.x + 3*(1-t)*t**2 * p2.x + t**3 * p3.x
+                y = (1-t)**3 * p0.y + 3*(1-t)**2*t * p1.y + 3*(1-t)*t**2 * p2.y + t**3 * p3.y
+                z = (1-t)**3 * p0.z + 3*(1-t)**2*t * p1.z + 3*(1-t)*t**2 * p2.z + t**3 * p3.z
+
+                pontos_curva.append(Ponto3D(x, y, z))
+
+        return pontos_curva
+
+class BSpline3D(Curva3D):
+    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int, subdivs:int):
+        super().__init__(*pontos, contorno=contorno, gpoints=gpoints, subdivs=subdivs)
+        
+    # Matriz de geometria da B-Spline uniforme cúbica
+    # Para B-Spline: Q(t) = [t³ t² t 1] * M_bspline * [Pi Pi+1 Pi+2 Pi+3]ᵀ
+    # Onde M_bspline = 1/6 * [ -1  3 -3  1 ]
+    #                           [  3 -6  3  0 ]
+    #                           [ -3  0  3  0 ]
+    #                           [  1  4  1  0 ]
+    MATRIZ = [
+        [-1,  3, -3,  1],
+        [ 3, -6,  3,  0],
+        [-3,  0,  3,  0],
+        [ 1,  4,  1,  0]
+    ]
+    FATOR = 1/6  # Fator de escala 1/6
+    
+    def calcular_coeficientes(self, segmento: int) -> Tuple[Ponto3D, Ponto3D, Ponto3D, Ponto3D]:
+        """
+        Calcula os coeficientes A, B, C, D para o segmento 'segmento'.
+        
+        Para B-Spline: Q(t) = A*t³ + B*t² + C*t + D
+        Onde t ∈ [0,1]
+        
+        Args:
+            segmento: Índice do segmento (0 a n-4)
+        
+        Returns:
+            Tupla (A, B, C, D) onde cada um é Ponto3D (coeficientes vetoriais)
+        """
+        # Pontos de controle deste segmento: Pi, Pi+1, Pi+2, Pi+3
+        i = segmento
+        P = super().allPontos[i:i+4]
+        
+        # Inicializa coeficientes como pontos (0,0,0)
+        A = Ponto3D(0, 0, 0)
+        B = Ponto3D(0, 0, 0)
+        C = Ponto3D(0, 0, 0)
+        D = Ponto3D(0, 0, 0)
+        
+        # Calcula coeficientes: [A B C D]ᵀ = (1/6) * M * [P0 P1 P2 P3]ᵀ
+        for j in range(4):  # Para cada coluna da matriz M (j = índice do ponto)
+            # Coeficiente A (linha 0 da matriz)
+            A.x += self.MATRIZ[0][j] * P[j].x
+            A.y += self.MATRIZ[0][j] * P[j].y
+            A.z += self.MATRIZ[0][j] * P[j].z
+            
+            # Coeficiente B (linha 1 da matriz)
+            B.x += self.MATRIZ[1][j] * P[j].x
+            B.y += self.MATRIZ[1][j] * P[j].y
+            B.z += self.MATRIZ[1][j] * P[j].z
+            
+            # Coeficiente C (linha 2 da matriz)
+            C.x += self.MATRIZ[2][j] * P[j].x
+            C.y += self.MATRIZ[2][j] * P[j].y
+            C.z += self.MATRIZ[2][j] * P[j].z
+            
+            # Coeficiente D (linha 3 da matriz)
+            D.x += self.MATRIZ[3][j] * P[j].x
+            D.y += self.MATRIZ[3][j] * P[j].y
+            D.z += self.MATRIZ[3][j] * P[j].z
+        
+        # Aplica fator 1/6
+        A = A * self.FATOR
+        B = B * self.FATOR
+        C = C * self.FATOR
+        D = D * self.FATOR
+        
+        return A, B, C, D
+    
+    def forward_differences(self, A: Ponto3D, B: Ponto3D, C: Ponto3D, D: Ponto3D, 
+                           delta: float = 0.01) -> List[Ponto3D]:
+        f = D  # f(0) = D
+        
+        # Calcula as diferenças iniciais (tudo em 3D)
+        # Δf(0) = Aδ³ + Bδ² + Cδ
+        delta_f = A * (delta**3) + B * (delta**2) + C * delta
+        
+        # Δ²f(0) = 6Aδ³ + 2Bδ²
+        delta2_f = A * (6 * delta**3) + B * (2 * delta**2)
+        
+        # Δ³f(0) = 6Aδ³ (constante!)
+        delta3_f = A * (6 * delta**3)
+        
+        # Lista de pontos começa com f(0)
+        pontos = [f]
+        
+        # Gera pontos para t = δ, 2δ, 3δ, ..., 1
+        t = delta
+        while t <= 1.0 + delta/2:  # +delta/2 para evitar erros de ponto flutuante
+            # Atualiza f usando forward differences
+            f = f + delta_f
+            delta_f = delta_f + delta2_f
+            delta2_f = delta2_f + delta3_f
+            # delta3_f permanece constante
+            
+            pontos.append(f)
+            t += delta
+        
+        return pontos
+    
+    @property
+    def allPontos(self) -> List[Ponto3D]:
+        pontos_totais = []
+        delta = 0.01
+
+        # Para cada segmento (0 a n-4)
+        for segmento in range(len(super().allPontos) - 3):
+            # Calcula coeficientes do segmento
+            A, B, C, D = self.calcular_coeficientes(segmento)
+            
+            # Gera pontos do segmento usando forward differences
+            pontos_segmento = self.forward_differences(A, B, C, D, delta)
+            
+            # Adiciona à lista total (remove último ponto para não duplicar)
+            if segmento > 0:
+                pontos_totais.extend(pontos_segmento[1:])
+            else:
+                pontos_totais.extend(pontos_segmento)
+
+        return pontos_totais
 
 class Polígono3D(Forma3D):
     def __init__(self, *pontos, contorno=None, enchimento=None):

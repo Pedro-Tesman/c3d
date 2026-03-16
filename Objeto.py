@@ -27,7 +27,7 @@ class Objeto():
         for forma in self.__malha.formas:
             forma_ = copy.deepcopy(forma)
 
-            for vertice in forma_.allPontos:
+            for vertice in forma_.allPontosR:
                 vertice_rotacionado = rel3(vertice, self.rotacao)
 
                 vertice_escalado = vertice_rotacionado * self.escala
