@@ -12,7 +12,7 @@ def main():
             pos=Ponto3D(0,0,-6),
             rot=Ponto3D(0,0,0),
             esp=e,
-            cdv=29,
+            cdv=4,
             ddv=300,
             tmt=0.5,
             clipStrategyReta     = LiangBarsky(-Ponto2D.one(), Ponto2D.one()),

@@ -482,15 +482,12 @@ class Linha3D(Forma3D):
         return self.__pontos
 
 class Curva3D(Linha3D):
-    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int, subdivs:int) -> None:
+    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int) -> None:
         super().__init__(*pontos, contorno=contorno)
-        if type(subdivs) != int:
-            raise TypeError()
         if type(gpoints) != int:
             raise TypeError()
         
         self.__gpoints = gpoints
-        self.__subdivs = subdivs
 
     @property
     def cpoints(self) -> Ponto3D: 
@@ -513,8 +510,8 @@ class Curva3D(Linha3D):
         self.__gpoints = val
 
 class Bezier3D(Curva3D):
-    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int, subdivs:int):
-        super().__init__(*pontos, contorno=contorno, gpoints=gpoints, subdivs=subdivs)
+    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int):
+        super().__init__(*pontos, contorno=contorno, gpoints=gpoints)
 
     @property
     def allPontos(self) -> Ponto3D:
@@ -547,8 +544,8 @@ class Bezier3D(Curva3D):
         return pontos_curva
 
 class BSpline3D(Curva3D):
-    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int, subdivs:int):
-        super().__init__(*pontos, contorno=contorno, gpoints=gpoints, subdivs=subdivs)
+    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int):
+        super().__init__(*pontos, contorno=contorno, gpoints=gpoints)
         
     # Matriz de geometria da B-Spline uniforme cúbica
     # Para B-Spline: Q(t) = [t³ t² t 1] * M_bspline * [Pi Pi+1 Pi+2 Pi+3]ᵀ
@@ -651,7 +648,7 @@ class BSpline3D(Curva3D):
     @property
     def allPontos(self) -> List[Ponto3D]:
         pontos_totais = []
-        delta = 0.01
+        delta = 1/self.gpoints
 
         # Para cada segmento (0 a n-4)
         for segmento in range(len(super().allPontos) - 3):
