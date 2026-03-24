@@ -7,7 +7,7 @@ class Objeto():
         de modificar sua aparência na cena. 
     """
     def __init__(self, malha:Malha, posicao:Ponto3D, rotacao:Ponto3D, escala:Ponto3D, label:str="Label"):
-        if type(malha) != Malha != None: raise TypeError()
+        #if isinstance(malha, Malha) or type(Malha) != None: raise TypeError()
         if type(posicao) != Ponto3D != None: raise TypeError()
         if type(rotacao) != Ponto3D != None: raise TypeError()
         if type(escala) != Ponto3D != None: raise TypeError()

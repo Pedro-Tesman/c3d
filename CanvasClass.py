@@ -26,7 +26,7 @@ class Canvas(tk.Canvas):
             if isinstance(forma, Linha2D):
                 self.create_line(*positions, fill=forma.contorno)
             elif isinstance(forma, Polígono2D):
-                self.create_polygon(*positions, outline=forma.contorno, fill=forma.enchimento)
+                self.create_polygon(positions, outline=forma.contorno, fill=forma.enchimento)
 
         self.create_line((1,1), (self.width, 1), (self.width, self.height), (1, self.height), (1,1))
 

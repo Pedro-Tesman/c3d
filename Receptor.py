@@ -76,22 +76,22 @@ class Receptor():
         )
 
     def _processar_ponto(self, forma: Ponto3D, obj, formas2D):
-        res = self._para_ppc(forma)
-        if res is None:
-            return
-        ponto_ppc, dist = res
+        for ponto in forma.allPontos:
+            res = self._para_ppc(forma)
+            if res is None:
+                return
+            ponto_ppc, dist = res
 
-        # Clipping em PPC
-        if self._clip_ponto_ppc(ponto_ppc):
-            ponto_view = self._ppc_para_viewport(ponto_ppc)
-            formas2D.append((ponto_view, dist))
+            # Clipping em PPC
+            if self._clip_ponto_ppc(ponto_ppc):
+                ponto_view = self._ppc_para_viewport(ponto_ppc)
+                formas2D.append((ponto_view, dist))
 
     def _processar_linha(self, forma: Linha3D, obj, formas2D):
         pontos_ppc = []
         dists = []
         for v in forma.allPontos:
             res = self._para_ppc(v)
-            print(res)
             if res is None:
                 return  # linha com ponto atrás? melhor tratar segmento a segmento
             p_ppc, d = res
@@ -223,9 +223,9 @@ class Receptor():
 
     def viewAreaAtDimesion(self, distance):
         """ Representa a proporção do objeto em relação a distância dele da câmera. """
-        if distance < 0:
-            distance = math.copysign(distance,1)
-            distance = 0.000000000001 / distance
+#        if distance < 0:
+        distance = math.copysign(distance,1)
+#           distance = 0.000000000001 / distance
 
         return self.tmt*self.cdv*distance, self.tmt*self.cdv*distance
 

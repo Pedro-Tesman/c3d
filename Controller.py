@@ -40,7 +40,6 @@ class EngineController:
         self.c.delete(*self.c.find_all())
         if not self.r.worldToScreenRender():
             print("Nenhum objeto no campo de visão")
-            return
         self.c.drawn(self.r.worldToScreenRender())
 
     def moveCamera(self, arg):

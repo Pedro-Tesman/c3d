@@ -117,23 +117,12 @@ class Linha2D(Forma2D):
         return self.__pontos
 
 class Curva2D(Linha2D):
-    def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int, subdivs:int) -> None:
+    def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int) -> None:
         super().__init__(*pontos, contorno=contorno)
-        if type(subdivs) != int:
-            raise TypeError()
         if type(gpoints) != int:
             raise TypeError()
         
         self.__gpoints = gpoints
-        self.__subdivs = subdivs
-
-    @property
-    def cpoints(self) -> Ponto2D: 
-        return self.__cpoints
-    @cpoints.setter
-    def cpoints(self, val) -> Ponto2D: 
-        if type(cpoints) != Ponto2D: raise TypeError()
-        self.__cpoints = val
 
     @property
     def gpoints(self) -> int: 
@@ -143,17 +132,9 @@ class Curva2D(Linha2D):
         if type(gpoints) != int: raise TypeError()
         self.__gpoints = val
 
-    @property
-    def subdivs(self) -> int: 
-        return self.__subdivs
-    @subdivs.setter
-    def subdivs(self, val) -> int: 
-        if type(subdivs) != int: raise TypeError()
-        self.__subdivs = val
-
 class Bezier2D(Curva2D):
     def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int, subdivs:int):
-        super().__init__(*pontos, contorno=contorno, gpoints=gpoints, subdivs=subdivs)
+        super().__init__(*pontos, contorno=contorno, gpoints=gpoints)
 
     @property
     def allPontos(self) -> Ponto2D:
@@ -248,8 +229,7 @@ class BSpline2D(Curva2D):
         
         return A, B, C, D
     
-    def forward_differences(self, A: Ponto2D, B: Ponto2D, C: Ponto2D, D: Ponto2D, 
-                           delta: float = 0.01) -> List[Ponto2D]:
+    def forward_differences(self, A: Ponto2D, B: Ponto2D, C: Ponto2D, D: Ponto2D) -> List[Ponto2D]:
         """
         Gera pontos da curva usando o método das diferenças adiante.
         
@@ -303,7 +283,6 @@ class BSpline2D(Curva2D):
     @property
     def allPontos(self) -> List[Ponto2D]:
         pontos_totais = []
-        delta = 0.01
 
         # Para cada segmento (0 a n-4)
         for segmento in range(len(super().allPontos) - 3):
@@ -311,7 +290,7 @@ class BSpline2D(Curva2D):
             A, B, C, D = self.calcular_coeficientes(segmento)
             
             # Gera pontos do segmento usando forward differences
-            pontos_segmento = self.forward_differences(A, B, C, D, delta)
+            pontos_segmento = self.forward_differences(A, B, C, D)
             
             # Adiciona à lista total (remove último ponto para não duplicar)
             if segmento > 0:
@@ -644,7 +623,7 @@ class BSpline3D(Curva3D):
             t += delta
         
         return pontos
-    
+
     @property
     def allPontos(self) -> List[Ponto3D]:
         pontos_totais = []
