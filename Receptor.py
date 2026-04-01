@@ -1,3 +1,4 @@
+
 from Espaço import *
 from ClipStrategy import *
 
@@ -34,12 +35,27 @@ class Receptor():
         self.__clipStrategyReta = clipStrategyReta
         self.__clipStrategyPoligono = clipStrategyPoligono
 
+
+    # MOVIMENTAÇÕES
+    def moveFrente(self) -> None:
+        rotX = self.rot.x
+        rotY = self.rot.y
+        rotZ = self.rot.z
+
+        e = 0.1
+        move = (-math.sin(rotY), 0, math.cos(rotY))
+
+        self.pos.x += 0.1*move[0]
+        self.pos.y += 0.1*move[1]
+        self.pos.z += 0.1*move[2]
+
     def worldToScreenRender(self) -> list[Forma2D]:
         objetosVistos = self.esp.objetos
         formas2D = []
 
         for obj in objetosVistos:
             for forma in obj.malha.formas:
+
                 if isinstance(forma, Ponto3D):
                     self._processar_ponto(forma, obj, formas2D)
                 elif isinstance(forma, Linha3D):
@@ -76,16 +92,15 @@ class Receptor():
         )
 
     def _processar_ponto(self, forma: Ponto3D, obj, formas2D):
-        for ponto in forma.allPontos:
-            res = self._para_ppc(forma)
-            if res is None:
-                return
-            ponto_ppc, dist = res
+        res = self._para_ppc(forma)
+        if res is None:
+            return
+        ponto_ppc, dist = res
 
-            # Clipping em PPC
-            if self._clip_ponto_ppc(ponto_ppc):
-                ponto_view = self._ppc_para_viewport(ponto_ppc)
-                formas2D.append((ponto_view, dist))
+        # Clipping em PPC
+        if self._clip_ponto_ppc(ponto_ppc):
+            ponto_view = self._ppc_para_viewport(ponto_ppc)
+            formas2D.append((ponto_view, dist))
 
     def _processar_linha(self, forma: Linha3D, obj, formas2D):
         pontos_ppc = []
@@ -110,7 +125,9 @@ class Receptor():
                 p1_ppc, p2_ppc = clip_result
                 p1_view = self._ppc_para_viewport(p1_ppc)
                 p2_view = self._ppc_para_viewport(p2_ppc)
-                linha2d = Linha2D(p1_view, p2_view, contorno=forma.contorno)
+
+                linha2d = Linha2D(p1_view, p2_view, contorno=forma.contorno, grossura_linha=forma.grossura_linha)
+
                 formas2D.append((linha2d, dist_media))
 
     def _processar_poligono(self, forma: Polígono3D, obj, formas2D):
@@ -129,7 +146,7 @@ class Receptor():
         clip_result = self.clipStrategyPoligono.clip(pontos_ppc)
         if clip_result:
             pontos_view = [self._ppc_para_viewport(p) for p in clip_result]
-            poli2d = Polígono2D(*pontos_view, contorno=forma.contorno, enchimento=forma.enchimento)
+            poli2d = Polígono2D(*pontos_view, contorno=forma.contorno, enchimento=forma.enchimento, grossura_linha=forma.grossura_linha)
             formas2D.append((poli2d, dist_media))
 
     def _clip_ponto_ppc(self, ponto_ppc: Ponto2D) -> bool:
@@ -223,9 +240,9 @@ class Receptor():
 
     def viewAreaAtDimesion(self, distance):
         """ Representa a proporção do objeto em relação a distância dele da câmera. """
-#        if distance < 0:
-        distance = math.copysign(distance,1)
-#           distance = 0.000000000001 / distance
+        if distance < 0:
+            distance = math.copysign(distance,1)
+            distance = 0.000000000001 / distance
 
         return self.tmt*self.cdv*distance, self.tmt*self.cdv*distance
 
@@ -237,3 +254,4 @@ class Receptor():
         média = Ponto3D(média.x/len(pontos),média.y/len(pontos),média.z/len(pontos))
 
         return média.distância(pos)
+

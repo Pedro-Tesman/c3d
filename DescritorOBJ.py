@@ -1,3 +1,4 @@
+
 import os
 from typing import List, Tuple, Optional, Union
 from Geometrics import Ponto3D, Ponto2D, Linha3D, Polígono3D, Forma3D
@@ -41,8 +42,9 @@ class DescritorOBJ:
 
             match linha[0]:
                 case "o": 
+                    name = linha[1:]
                     malha = Malha([])
-                    objeto = Objeto(malha, Ponto3D.zero(), Ponto3D.zero(), Ponto3D.one())
+                    objeto = Objeto(malha, Ponto3D.zero(), Ponto3D.zero(), Ponto3D.one(), name)
                     objetos.append(objeto)
                 case "v": 
                     valores = [float(n) for n in linha[2:].split(" ")]
@@ -59,7 +61,29 @@ class DescritorOBJ:
         return objetos
 
     @staticmethod
-    def ler_arquivo_obj(nome_arquivo: str, espaco: Optional[Espaço] = None) -> List[Objeto]: ...
+    def ler_arquivo_obj(path: str, espaco: Optional[Espaço] = None) -> List[Objeto]:
+        if not os.path.exists(path):
+            return []
+
+        try:
+            with open(path, 'r', encoding='utf-8') as arquivo:
+                conteudo = arquivo.read()
+
+            objs = DescritorOBJ.obj_para_objeto(conteudo)
+
+            if espaco:
+                for obj in objs:
+                    espaco.addObjeto(obj)
+
+            return objs
+        except:
+            return []
+
     @staticmethod
-    def escrever_arquivo_obj(nome_arquivo: str, espaco: Optional[Espaço] = None) -> List[Objeto]: ...
+    def escrever_arquivo_obj(path: str, espaco: Optional[Espaço] = None) -> List[Objeto]:
+        if espaco:
+            with open(path, 'w', encoding='utf-8') as arquivo:
+                arquivo.write(DescritorOBJ.objetos_para_obj(espaco.objetos))
+            return espaco.objetos
+        return []
 

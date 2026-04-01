@@ -1,6 +1,8 @@
 import tkinter as tk
-from tkinter import ttk, colorchooser
+from tkinter import ttk, colorchooser, filedialog, messagebox
 from Geometrics import *
+from Style import *
+from DescritorOBJ import DescritorOBJ
 
 class CreationWindow(tk.Toplevel):
     """ Classe que representa a janela criada ao modelar um novo objeto"""
@@ -26,7 +28,6 @@ class CreationWindow(tk.Toplevel):
         self.entry_nome = ttk.Entry(header_frame, textvariable=self.var_nome, width=30)
         self.entry_nome.pack(side=tk.LEFT, padx=5)
 
-        
         # CORES
         cores_frame = ttk.Frame(main_frame)
         cores_frame.pack(fill=tk.X, pady=(0, 10))
@@ -34,18 +35,18 @@ class CreationWindow(tk.Toplevel):
         self.lbl_contorno = ttk.Label(cores_frame, text="Contorno:")
         self.lbl_contorno.pack(side=tk.LEFT, padx=5)
         self.var_con = tk.StringVar(value="black")
-        self.btn_con = tk.Button(cores_frame, bg=self.var_con.get(), width=3, command=self._escolher_contorno)
+        self.btn_con = tk.Button(cores_frame, bg=self.var_con.get(), width=1, command=self._escolher_contorno)
         self.btn_con.pack(side=tk.LEFT, padx=5)
 
         self.lbl_enchimento = ttk.Label(cores_frame, text="Preenchimento:")
-        self.lbl_enchimento.pack(side=tk.LEFT, padx=5)
+        self.lbl_enchimento.pack(side=tk.LEFT, padx=(20, 0))
         self.var_enc = tk.StringVar(value="black")
-        self.btn_enc = tk.Button(cores_frame, bg=self.var_enc.get(), width=3, command=self._escolher_preenchimento)
+        self.btn_enc = tk.Button(cores_frame, bg=self.var_enc.get(), width=1, command=self._escolher_preenchimento)
         self.btn_enc.pack(side=tk.LEFT, padx=5)
 
         # FORMATO DO OBJETO
-        tipo_frame = ttk.Frame(main_frame)
-        tipo_frame.pack(fill=tk.X)
+        tipo_frame = ttk.Frame(main_frame, width=50)
+        tipo_frame.pack(fill = tk.X)
 
         self.lbl_tipo = ttk.Label(tipo_frame, text="Tipo:")
         self.lbl_tipo.pack(side=tk.LEFT, padx=5)
@@ -57,7 +58,13 @@ class CreationWindow(tk.Toplevel):
 
         self.rbtn_polig = ttk.Radiobutton(tipo_frame, text="Polígono", variable=self.var_tipo, value="Polígono")
         self.rbtn_polig.pack(side=tk.LEFT, padx=5)
-    
+ 
+        self.rbtn_bezier = ttk.Radiobutton(tipo_frame, text="Bezier", variable=self.var_tipo, value="Bezier")
+        self.rbtn_bezier.pack(side=tk.LEFT, padx=5)
+
+        self.rbtn_bspline = ttk.Radiobutton(tipo_frame, text="BSpline", variable=self.var_tipo, value="BSpline")
+        self.rbtn_bspline.pack(side=tk.LEFT, padx=5)
+
         # PROPRIEDADES
         self.vars = {
             "pos.x": tk.DoubleVar(), "pos.y": tk.DoubleVar(), "pos.z": tk.DoubleVar(),
@@ -76,7 +83,7 @@ class CreationWindow(tk.Toplevel):
         self.btn_add = ttk.Button(self.pontos_frame, text="+ Adicionar Ponto", command=self._add_ponto)
         self.btn_add.pack(side=tk.BOTTOM, fill=tk.X, padx=5, pady=5)
 
-        self.canvas = tk.Canvas(self.pontos_frame, highlightthickness=0, width=100, height=100)
+        self.canvas = tk.Canvas(self.pontos_frame, highlightthickness=0, width=100, height=100, bg=BG_PANEL)
         self.scroll = ttk.Scrollbar(self.pontos_frame, orient="vertical", command=self.canvas.yview)
 
         self.pontos_innerFrame = ttk.Frame(self.canvas)
@@ -88,6 +95,11 @@ class CreationWindow(tk.Toplevel):
 
         self.canvas.create_window((0, 0), window=self.pontos_innerFrame, anchor="nw")
         self.canvas.configure(yscrollcommand=self.scroll.set)
+        self.canvas.configure(scrollregion=self.canvas.bbox('all'))
+
+        self.canvas.bind_all("<MouseWheel>", self._on_mouse_wheel)
+        self.canvas.bind_all("<Button-4>", self._on_mouse_wheel)
+        self.canvas.bind_all("<Button-5>", self._on_mouse_wheel)
 
         self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.scroll.pack(side=tk.RIGHT, fill=tk.Y)
@@ -105,7 +117,11 @@ class CreationWindow(tk.Toplevel):
         self.btn_apply = ttk.Button(self.btn_frame, text=f"Criar objeto", command=self._create_obj, state=tk.NORMAL, width=15)
         self.btn_apply.pack(side=tk.RIGHT, fill=tk.X, padx=5, pady=5)
         
-        
+    def _on_mouse_wheel(self, event):
+        if event.num == 5 or event.delta < 0:
+            self.canvas.yview_scroll(1, "units")
+        elif event.num == 4 or event.delta > 0:
+            self.canvas.yview_scroll(-1, "units")
 
     def _escolher_contorno(self):
         cor = colorchooser.askcolor(title="Escolha o contorno")[1]
@@ -201,16 +217,82 @@ class CreationWindow(tk.Toplevel):
 
         self.destroy()
 
+class Transformacao(tk.Toplevel):
+    """ Classe que representa a janela criada ao começar a transformação de um objeto"""
+    def __init__(self, root, e, add_cb):
+        super().__init__(root)
+        self.title("Transformação")
+        self.geometry("320x520")
+    
+        
+        main_frame = ttk.Frame(self, padding='15')
+        main_frame.pack(fill=tk.BOTH, expand=False)
+    
+        # NOME
+        """
+        "nome":  tk.StringVar(value="Sem objeto selecionado"),
+        "pos.x": tk.DoubleVar(), "pos.y": tk.DoubleVar(), "pos.z": tk.DoubleVar(),
+        "rot.x": tk.DoubleVar(), "rot.y": tk.DoubleVar(), "rot.z": tk.DoubleVar(),
+        "esc.x": tk.DoubleVar(), "esc.y": tk.DoubleVar(), "esc.z": tk.DoubleVar()
+        self._create_vector_input("Nome", n='nome')
+        self._create_vector_input("Posição", vx='pos.x', vy='pos.y', vz='pos.z')
+        self._create_vector_input("Rotação", vx='rot.x', vy='rot.y', vz='rot.z')
+        self._create_vector_input("Escala",  vx='esc.x', vy='esc.y', vz='esc.z')
+        """
+        
+        # PROPRIEDADES
+        self.vars = {
+            "pos.x": tk.DoubleVar(), "pos.y": tk.DoubleVar(), "pos.z": tk.DoubleVar(),
+            "rot.x": tk.DoubleVar(), "rot.y": tk.DoubleVar(), "rot.z": tk.DoubleVar(),
+            "esc.x": tk.DoubleVar(), "esc.y": tk.DoubleVar(), "esc.z": tk.DoubleVar()
+        }
+
+        # APLICA TRANSFORMAÇÕES
+        self.btn_apply = ttk.Button(main_frame, text="Aplicar transformação", command=self._apply_changes)
+        self.btn_apply.pack(fill=tk.X, padx=5, pady=(7, 0))
+      
+    def _create_vector_input(self, label_text, vx=None, vy=None, vz=None):
+        frame = ttk.LabelFrame(self, text=label_text)
+        frame.pack(fill=tk.X, padx=5, pady=2)
+
+        if vx:
+            ttk.Label(frame, text="X:").grid(row=0, column=2, padx=(2,0))
+            ttk.Entry(frame, textvariable=self.vars[vx], width=4).grid(row=0, column=3, padx=2, pady=2)
+
+        if vy:
+            ttk.Label(frame, text="Y:").grid(row=0, column=4, padx=(2,0))
+            ttk.Entry(frame, textvariable=self.vars[vy], width=4).grid(row=0, column=5, padx=2, pady=2)
+
+        if vz:
+            ttk.Label(frame, text="Z:").grid(row=0, column=6, padx=(2,0))
+            ttk.Entry(frame, textvariable=self.vars[vz], width=4).grid(row=0, column=7, padx=2, pady=2)
+
+
+
+    def _apply_changes(self):
+        pass
+
+
 class NavigationPanel(ttk.Frame):
     """ Painel de navegação """
-    def __init__(self, root, move_cb, rot_cb):
+    def __init__(self, root, move_cb, rot_cb, zoom_cb):
         super().__init__(root, width=220, relief=tk.SUNKEN, borderwidth=1)
 
         self.label = ttk.Label(self, text="Navegação", font=("Arial", 10, "bold"))
         self.label.pack(anchor=tk.W, padx=5, pady=5)
 
+        # zoom
+        zoom_frame = ttk.Frame(self)
+        zoom_frame.pack(side=tk.RIGHT, padx=30, anchor=tk.CENTER)
+
+        ttk.Label(zoom_frame, text="Zoom", font=("Arial", 10, "bold")).pack(pady=(0, 2))
+        ttk.Button(zoom_frame, text="- Z", width=14, command=lambda: zoom_cb('z')).pack(pady=2)
+        ttk.Button(zoom_frame, text="+ X", width=14, command=lambda: zoom_cb('x')).pack(pady=2)
+ 
+
+
         ctrl_frame = ttk.Frame(self)
-        ctrl_frame.pack(expand=True)
+        ctrl_frame.pack(expand=True, pady=(0, 10))
 
         # botões externos (rotação)
         ttk.Button(ctrl_frame, text="↺ U", width=5, command=lambda: rot_cb('u')).grid(row=0, column=0, sticky=tk.SE, padx=2, pady=2)
@@ -231,24 +313,41 @@ class NavigationPanel(ttk.Frame):
         ttk.Button(mov_frame, text="S 🡃", width=4, command=lambda: move_cb('s')).grid(row=1, column=1, padx=1, pady=1)
         ttk.Button(mov_frame, text="D ▶", width=4, command=lambda: move_cb('d')).grid(row=1, column=2, padx=1, pady=1)
         
-
-
-
-class HierarchyPanel(ttk.Frame):
+       
+class DisplayFilePanel(tk.Frame):
     """ Classe que lista todos os objetos em cena """
     def __init__(self, root, e, select_cb):
-        super().__init__(root, width=200, relief=tk.SUNKEN, borderwidth=1)
-        self.pack_propagate(False)
+        super().__init__(root, width=200, bg=BG_PANEL)
 
         self.e = e
         self.select_cb = select_cb
+        
+        self._build()
 
-        self.label = ttk.Label(self, text="Hierarquia", font=("Arial", 10, "bold"))
-        self.label.pack(anchor=tk.W, padx=5, pady=5)
+    def _build(self):
+        ttk.Label(self, text="Display File", font=("Arial", 10, "bold")).pack(anchor=tk.W, padx=5, pady=5)
+
+        header = tk.Frame(self, bg=BG_PANEL)
+        header.pack(fill=tk.X, padx=10)
+
+        for text, w in [("Name", 12)]:
+            tk.Label(
+                    header, 
+                    text=text, 
+                    bg=BG_PANEL, 
+                    fg=FG_DIM, 
+                    font=FONT_MONO, 
+                    width=w, 
+                    anchor=tk.W
+            ).pack(side=tk.LEFT, padx=6)
+
+        tk.Frame(self, bg=FG_DIM, height=1).pack(fill=tk.X, padx=6, pady=2)
 
         self.tree = ttk.Treeview(self, show="tree")
         self.tree.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
         self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
+
+        
 
     def refresh(self):
         for o in self.tree.get_children():
@@ -265,7 +364,10 @@ class HierarchyPanel(ttk.Frame):
             obj = self.e.objetos[idx]
             
             self.select_cb(obj)
-            
+    
+       
+
+
 
 class PropertyPanel(ttk.Frame):
     """ Classe que edita e visualiza as propriedades de um objetos em cena escolhido """
@@ -277,7 +379,9 @@ class PropertyPanel(ttk.Frame):
         self.remove_cb = remove_cb
 
         self.obj = None
+        self.pontos = []
  
+        # PROPRIEDADES
         self.label = ttk.Label(self, text="Propriedades", font=("Arial", 10, "bold"))
         self.label.pack(anchor=tk.W, padx=5, pady=(0, 10))
 
@@ -292,12 +396,80 @@ class PropertyPanel(ttk.Frame):
         self._create_vector_input("Posição", vx='pos.x', vy='pos.y', vz='pos.z')
         self._create_vector_input("Rotação", vx='rot.x', vy='rot.y', vz='rot.z')
         self._create_vector_input("Escala",  vx='esc.x', vy='esc.y', vz='esc.z')
+    
+        # TRANSFORMACOES:
+        """
+        self.transf_frame = ttk.LabelFrame(self, text="Transformações:")
+        self.transf_frame.pack(fill=tk.BOTH, padx=5, pady=2)
+        
+        self.canvas = tk.Canvas(self.transf_frame, highlightthickness=0, width=180, height=200, bg=BG_PANEL)
 
+        self.pontos_innerFrame = ttk.Frame(self.canvas)
+        self.pontos_innerFrame.bind(
+            "<Configure>",
+            lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        )
+
+        self.canvas.create_window((0, 0), window=self.pontos_innerFrame, anchor="nw")
+        self.canvas.configure(scrollregion=self.canvas.bbox('all'))
+
+        self.canvas.bind_all("<MouseWheel>", self._on_mouse_wheel)
+        self.canvas.bind_all("<Button-4>", self._on_mouse_wheel)
+        self.canvas.bind_all("<Button-5>", self._on_mouse_wheel)
+        
+        self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        """
+
+        # APLICA TRANSFORMAÇÕES
         self.btn_apply = ttk.Button(self, text="Aplicar transformação", command=self._apply_changes, state=tk.DISABLED)
         self.btn_apply.pack(fill=tk.X, padx=5, pady=(7, 0))
       
         self.btn_del = ttk.Button(self, text="Deletar objeto", command=self._remove_obj, state=tk.DISABLED)
         self.btn_del.pack(fill=tk.X, padx=5, pady=(7, 0))
+
+
+    def _on_mouse_wheel(self, event):
+        over_widget = str(event.widget)
+        container = str(self.pontos_frame)
+
+        if over_widget.startswith(container):
+            if event.num == 5 or event.delta < 0:
+                self.canvas.yview_scroll(1, "units")
+            elif event.num == 4 or event.delta > 0:
+                    self.canvas.yview_scroll(-1, "units")
+    """
+    def _list_points(self):
+        for widget in self.pontos_innerFrame.winfo_children():
+            widget.destroy()
+
+        self.pontos.clear()
+        
+        if not self.obj:
+            return
+    
+        idx = 0
+        for forma in self.obj.malhaPura.formas:
+            for ponto in forma.allPontos:
+                idx += 1
+
+                row_frame = ttk.Frame(self.pontos_innerFrame)
+                row_frame.pack(fill=tk.X, padx=2, pady=2)
+
+                x = tk.DoubleVar(value=round(ponto.x, 2))
+                y = tk.DoubleVar(value=round(ponto.y, 2))
+                z = tk.DoubleVar(value=round(ponto.z, 2))
+
+                self.pontos.append((x, y, z))
+
+                ttk.Label(row_frame, text="X: ").pack(side=tk.LEFT)
+                ttk.Entry(row_frame, textvariable=x, width=4).pack(side=tk.LEFT, padx=(0, 4))
+
+                ttk.Label(row_frame, text="Y: ").pack(side=tk.LEFT)
+                ttk.Entry(row_frame, textvariable=y, width=4).pack(side=tk.LEFT, padx=(0, 4))
+
+                ttk.Label(row_frame, text="Z: ").pack(side=tk.LEFT)
+                ttk.Entry(row_frame, textvariable=z, width=4).pack(side=tk.LEFT, padx=(0, 4))
+    """
 
     def _create_vector_input(self, label_text, n=None, vx=None, vy=None, vz=None):
         frame = ttk.LabelFrame(self, text=label_text)
@@ -305,19 +477,19 @@ class PropertyPanel(ttk.Frame):
 
         if n:
             ttk.Label(frame).grid(row=0, column=0, padx=(2,0))
-            ttk.Entry(frame, textvariable=self.vars[n], width=25).grid(row=0, column=1, padx=2, pady=2)
+            ttk.Entry(frame, textvariable=self.vars[n], width=20).grid(row=0, column=1, padx=2, pady=2)
 
         if vx:
             ttk.Label(frame, text="X:").grid(row=0, column=2, padx=(2,0))
-            ttk.Entry(frame, textvariable=self.vars[vx], width=5).grid(row=0, column=3, padx=2, pady=2)
+            ttk.Entry(frame, textvariable=self.vars[vx], width=4).grid(row=0, column=3, padx=2, pady=2)
 
         if vy:
             ttk.Label(frame, text="Y:").grid(row=0, column=4, padx=(2,0))
-            ttk.Entry(frame, textvariable=self.vars[vy], width=5).grid(row=0, column=5, padx=2, pady=2)
+            ttk.Entry(frame, textvariable=self.vars[vy], width=4).grid(row=0, column=5, padx=2, pady=2)
 
         if vz:
             ttk.Label(frame, text="Z:").grid(row=0, column=6, padx=(2,0))
-            ttk.Entry(frame, textvariable=self.vars[vz], width=5).grid(row=0, column=7, padx=2, pady=2)
+            ttk.Entry(frame, textvariable=self.vars[vz], width=4).grid(row=0, column=7, padx=2, pady=2)
 
     def _apply_changes(self):
        
@@ -361,6 +533,7 @@ class PropertyPanel(ttk.Frame):
         self.btn_apply.configure(state=tk.NORMAL)
         self.btn_del.configure(state=tk.NORMAL)
 
+        #self._list_points()
         """
         formas = self.obj.malha.formas
         for i in formas:
@@ -374,8 +547,10 @@ class PropertyPanel(ttk.Frame):
 class EngineUI(ttk.Frame):
     """ Interface principal do programa """
     def __init__(self, root, Canvas, e,
+                refresh_cb,
                 moveCamera_cb, 
                 rotateCamera_cb, 
+                zoomCamera_cb,
                 selectObj_cb, 
                 applyChanges_cb,
                 canvasClick_cb,
@@ -383,26 +558,117 @@ class EngineUI(ttk.Frame):
                 ):
         
         super().__init__(root)
+        self.pack(fill=tk.BOTH, expand=True)
         self.pack_propagate(False)
 
+        self.root = root
         self.e = e
 
-        self.pack(fill=tk.BOTH, expand=True)
+        # cima
+        #top = ttk.Frame(self, height=25)
+        #top.pack(side=tk.TOP, fill=tk.X, pady=(0, 4))
+        #top.pack_propagate(False)
 
         # esquerda
-        self.hierarchy = HierarchyPanel(self, e, selectObj_cb)
-        self.hierarchy.pack(side=tk.LEFT, fill=tk.Y)
+        left = ttk.Frame(self, width=W_LEFT)
+        left.pack(side=tk.LEFT, fill=tk.Y)
+        left.pack_propagate(False)
+
+        
+        
+
 
         # direita
-        self.properties = PropertyPanel(self, applyChanges_cb, removeObj_cb)
-        self.properties.pack(side=tk.RIGHT, fill=tk.Y)
+        right = ttk.Frame(self, width=W_RIGHT)
+        right.pack(side=tk.RIGHT, fill=tk.Y)
+        right.pack_propagate(False)
 
-        # baixo
-        self.navigation = NavigationPanel(self, moveCamera_cb, rotateCamera_cb)
-        self.navigation.pack(side=tk.BOTTOM, fill=tk.X)
+        self.properties = PropertyPanel(right, applyChanges_cb, removeObj_cb)
+        self.properties.pack(fill=tk.Y, side=tk.RIGHT)
+        self._sep(right)
+
 
         # centro
-        self.canvasFrame = ttk.Frame(self)
-        self.canvasFrame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
-        self.canvas = Canvas(self.canvasFrame)
+        center = ttk.Frame(self)
+        center.pack(side=tk.TOP, fill=tk.X)
+
+        self.canvas = Canvas(center, bg=BG_CANVAS, highlightthickness=0, height=800, width=800)
         self.canvas.bind("<Button-3>", canvasClick_cb)
+
+        # baixo
+        bottom = ttk.Frame(self, height=200)
+        bottom.pack(side=tk.BOTTOM, fill=tk.X)
+        bottom.pack_propagate(False)
+
+        # modulos
+        self._build_menu(e, refresh_cb)
+
+        self.displayFile = DisplayFilePanel(left, e, selectObj_cb)
+        self.displayFile.pack(side=tk.LEFT, fill=tk.Y)
+
+        self.navigation = NavigationPanel(bottom, moveCamera_cb, rotateCamera_cb, zoomCamera_cb)
+        self.navigation.pack(side=tk.BOTTOM, fill=tk.X)
+
+    def _build_menu(self, e, refresh_cb):
+        menubar = tk.Menu(self.root, bg=BG_PANEL, fg=FG_BASE, tearoff=False,
+                          activebackground=FG_ACCENT, activeforeground=FG_SEL,
+                          font=FONT_MONO)
+        self.root.config(menu=menubar)
+
+        file_menu = tk.Menu(menubar, bg=BG_PANEL, fg=FG_BASE,
+                            activebackground=FG_ACCENT, activeforeground=FG_SEL, 
+                            tearoff=False, font=FONT_MONO)
+        menubar.add_cascade(label="Arquivo", menu=file_menu)
+        file_menu.add_command(label="Abrir .obj...", command=lambda: _on_load_obj(e, refresh_cb, clear=True))
+        file_menu.add_command(label="Adicionar .obj...", command=lambda: _on_load_obj(e, refresh_cb, clear=False))
+        file_menu.add_separator()
+        file_menu.add_command(label="Salvar .obj...", command=lambda: _on_save_obj(e))
+        file_menu.add_separator()
+        file_menu.add_command(label="Limpar Cena", command=lambda: print("A implementar: Limpar Cena"))
+
+        view_menu = tk.Menu(menubar,
+                            activeforeground="#ffffff", 
+                            tearoff=False) 
+        menubar.add_cascade(label="Visualizar", menu=view_menu)
+        view_menu.add_command(label="Resetar Câmera", command=lambda: print("A implementar: Resetar Câmera"))
+        view_menu.add_separator()
+        view_menu.add_command(label="Mostrar Malha (Wireframe)", command=lambda: print("A implementar: Wireframe"))
+
+        def _on_load_obj(e, refresh_cb, clear):
+            path = filedialog.askopenfilename(
+                title="Abrir arquivo .obj",
+                filetypes=[("Wavefront OBJ", "*.obj"), ("All files", "*.*")],
+            )
+
+            if path:
+                if clear:
+                    e.removeAll()
+                
+                DescritorOBJ.ler_arquivo_obj(path, e)
+
+                self.displayFile.refresh()
+                refresh_cb()
+
+        def _on_save_obj(e):
+            path = filedialog.asksaveasfilename(
+                title="Salvar arquivo .obj",
+                defaultextension=".obj",
+                filetypes=[("Wavefront OBJ", "*.obj"), ("All files", "*.*")],
+            )
+            if not path:
+                return
+
+            try:
+                DescritorOBJ.escrever_arquivo_obj(path, e)
+            except:
+                messagebox.showerror("Error ao salvar", str(exec))
+                return
+
+            qtd_objetos = len(e.objetos)
+            plural = 's' if qtd_objetos else ''
+
+            messagebox.showinfo("Salvo",
+                                f"{qtd_objetos} objeto{plural} salvo{plural} em:\n {path}")
+
+    def _sep(self, root):
+        ttk.Separator(root, orient="horizontal").pack(fill=tk.X, padx=6, pady=4)

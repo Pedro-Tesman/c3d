@@ -15,6 +15,9 @@ class Espaço():
         
         self.__objetos.remove(obj)
     
+    def removeAll(self):
+        self.__objetos = []
+
     @property
     def objetos(self) -> List[Objeto]:
         return self.__objetos
