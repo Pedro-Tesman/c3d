@@ -3,9 +3,12 @@ from Receptor import *
 from DescritorOBJ import *
 from Interface import *
 from Controller import *
+from Style import *
 
 def main():
     app = tk.Tk()
+
+    apply_theme(app)
 
     e = Espaço()
     r = Receptor(

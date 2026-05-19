@@ -11,4 +11,5 @@ class Canvas3D():
             self.e.addObjeto(o)
 
     def draw(self):
-        self.c.drawn(self.r.worldToScreenRender())
+        formas, owners = self.r.worldToScreenRender()
+        self.c.drawn(formas, owners)

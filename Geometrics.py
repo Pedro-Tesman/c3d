@@ -3,9 +3,10 @@ from typing import *
 from abc import *
 
 class Forma2D(ABC):
-    def __init__(self, contorno:str=None, enchimento:str=None): 
+    def __init__(self, contorno:str=None, enchimento:str=None, grossura_linha:int=1): 
         self.__contorno = contorno if type(contorno) == str else None
         self.__enchimento = enchimento if type(enchimento) == str else None
+        self.__grossura_linha = grossura_linha if type(grossura_linha) == int else 1
 
     @property
     @abstractmethod
@@ -21,10 +22,18 @@ class Forma2D(ABC):
     @property
     def enchimento(self) -> str: 
         return self.__enchimento
-
     @enchimento.setter
     def enchimento(self, val) -> str: 
         self.__enchimento = val if type(val) == str else None
+
+    @property
+    def grossura_linha(self) -> int:
+        return self.__grossura_linha
+
+    @grossura_linha.setter
+    def grossura_linha(self, val:int) -> None:
+        self.__grossura_linha = val if type(val) == int else 1
+    
 
     def update(self, other):
         self.__dict__.update(other.__dict__)
@@ -104,8 +113,8 @@ class Ponto2D(Forma2D):
     def allPontos(self): return [self]
 
 class Linha2D(Forma2D):
-    def __init__(self, *pontos:Ponto2D, contorno=None) -> None:
-        super().__init__(contorno)
+    def __init__(self, *pontos:Ponto2D, contorno=None, grossura_linha=1) -> None:
+        super().__init__(contorno, grossura_linha=grossura_linha)
         for ponto in pontos:
             if type(ponto) != Ponto2D:
                 raise TypeError("Argumento pontos espera apenas Ponto2Ds")
@@ -117,25 +126,45 @@ class Linha2D(Forma2D):
         return self.__pontos
 
 class Curva2D(Linha2D):
-    def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int) -> None:
-        super().__init__(*pontos, contorno=contorno)
+    def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int, subdivs:int, grossura_linha=1) -> None:
+        super().__init__(*pontos, contorno=contorno, grossura_linha=grossura_linha)
+        if type(subdivs) != int:
+            raise TypeError()
         if type(gpoints) != int:
             raise TypeError()
         
         self.__gpoints = gpoints
+        self.__subdivs = subdivs
+
+    @property
+    def cpoints(self) -> Ponto2D: 
+        return self.__cpoints
+    @cpoints.setter
+    def cpoints(self, val) -> Ponto2D: 
+        if type(cpoints) != Ponto2D: raise TypeError()
+        self.__cpoints = val
 
     @property
     def gpoints(self) -> int: 
         return self.__gpoints
     @gpoints.setter
     def gpoints(self, val) -> int: 
-        if type(gpoints) != int: raise TypeError()
+        if type(val) != int: raise TypeError()
         self.__gpoints = val
 
-class Bezier2D(Curva2D):
-    def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int, subdivs:int):
-        super().__init__(*pontos, contorno=contorno, gpoints=gpoints)
+    @property
+    def subdivs(self) -> int: 
+        return self.__subdivs
+    @subdivs.setter
+    def subdivs(self, val) -> int: 
+        if type(subdivs) != int: raise TypeError()
+        self.__subdivs = val
 
+class Bezier2D(Curva2D):
+    def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int, subdivs:int, grossura_linha=1):
+        super().__init__(*pontos, contorno=contorno, gpoints=gpoints, subdivs=subdivs, grossura_linha=grossura_linha)
+
+    """
     @property
     def allPontos(self) -> Ponto2D:
         pontos = super().allPontos
@@ -164,10 +193,38 @@ class Bezier2D(Curva2D):
                 pontos_curva.append(Ponto2D(x, y))
                     
         return pontos_curva
+    """
+
+    @property
+    def allPontos(self) -> List[Ponto2D]:
+        pontos = super().allPontos
+        if len(pontos) < 4:
+            raise ValueError("mínimo de 4 pontos para uma curva de Bézier")
+        
+        pontos_totais = [] # Lista mestra que acumula todos os pontos da curva
+        
+        # O loop agora avança de 3 em 3 para conectar os segmentos pelas pontas
+        for i in range(0, len(pontos) - 3, 3):
+            p0 = pontos[i]
+            p1 = pontos[i + 1]
+            p2 = pontos[i + 2]
+            p3 = pontos[i + 3]
+            
+            # Gera pontos da curva de Bézier cúbica para o segmento atual
+            for j in range(super().gpoints + 1):
+                t = j / super().gpoints
+                
+                # Fórmula de Bézier cúbica
+                x = (1-t)**3 * p0.x + 3*(1-t)**2*t * p1.x + 3*(1-t)*t**2 * p2.x + t**3 * p3.x
+                y = (1-t)**3 * p0.y + 3*(1-t)**2*t * p1.y + 3*(1-t)*t**2 * p2.y + t**3 * p3.y
+                
+                pontos_totais.append(Ponto2D(x, y))
+                    
+        return pontos_totais
 
 class BSpline2D(Curva2D):
-    def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int, subdivs:int):
-        super().__init__(*pontos, contorno=contorno, gpoints=gpoints, subdivs=subdivs)
+    def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int, subdivs:int, grossura_linha=1):
+        super().__init__(*pontos, contorno=contorno, gpoints=gpoints, subdivs=subdivs, grossura_linha=grossura_linha)
         
     # Matriz de geometria da B-Spline uniforme cúbica
     # Para B-Spline: Q(t) = [t³ t² t 1] * M_bspline * [Pi Pi+1 Pi+2 Pi+3]ᵀ
@@ -229,7 +286,8 @@ class BSpline2D(Curva2D):
         
         return A, B, C, D
     
-    def forward_differences(self, A: Ponto2D, B: Ponto2D, C: Ponto2D, D: Ponto2D) -> List[Ponto2D]:
+    def forward_differences(self, A: Ponto2D, B: Ponto2D, C: Ponto2D, D: Ponto2D, 
+                           delta: float = 0.01) -> List[Ponto2D]:
         """
         Gera pontos da curva usando o método das diferenças adiante.
         
@@ -283,6 +341,7 @@ class BSpline2D(Curva2D):
     @property
     def allPontos(self) -> List[Ponto2D]:
         pontos_totais = []
+        delta = 1 / self.gpoints
 
         # Para cada segmento (0 a n-4)
         for segmento in range(len(super().allPontos) - 3):
@@ -290,7 +349,7 @@ class BSpline2D(Curva2D):
             A, B, C, D = self.calcular_coeficientes(segmento)
             
             # Gera pontos do segmento usando forward differences
-            pontos_segmento = self.forward_differences(A, B, C, D)
+            pontos_segmento = self.forward_differences(A, B, C, D, delta)
             
             # Adiciona à lista total (remove último ponto para não duplicar)
             if segmento > 0:
@@ -301,8 +360,8 @@ class BSpline2D(Curva2D):
         return pontos_totais
     
 class Polígono2D(Forma2D):
-    def __init__(self, *pontos, contorno=None, enchimento=None):
-        super().__init__(contorno, enchimento)
+    def __init__(self, *pontos, contorno=None, enchimento=None, grossura_linha=1):
+        super().__init__(contorno, enchimento, grossura_linha=grossura_linha)
 
         for ponto in pontos: 
             if type(ponto) != Ponto2D: raise TypeError("pontos contém valores não-Ponto2Ds")
@@ -337,10 +396,10 @@ class Polígono2D(Forma2D):
 ########################################################################################
 
 class Forma3D(ABC):
-    def __init__(self, contorno:str=None, enchimento:str=None): 
+    def __init__(self, contorno:str=None, enchimento:str=None, grossura_linha:int = 1): 
         self.__contorno = contorno if type(contorno) == str else None
         self.__enchimento = enchimento if type(enchimento) == str else None
-
+        self.__grossura_linha = grossura_linha if type(grossura_linha) == int else 1
     @property
     @abstractmethod
     def allPontos() -> Ponto3D: ...
@@ -363,6 +422,16 @@ class Forma3D(ABC):
     @enchimento.setter
     def enchimento(self, val) -> str: 
         self.__enchimento = val if type(val) == str else None
+
+    @property
+    def grossura_linha(self) -> int:
+        return self.__grossura_linha
+
+    @grossura_linha.setter
+    def grossura_linha(self, val) -> str:
+        if type(val) != int: raise TypeError()
+        self.__grossura_linha = val
+
 
     def update(self, other):
         self.__dict__.update(other.__dict__)
@@ -400,7 +469,7 @@ class Ponto3D(Forma3D):
             return Ponto3D(self.x*value.x, self.y*value.y, self.z*value.z)
         else: raise TypeError()
 
-    def __div__(self, value):
+    def __truediv__(self, value):
         if type(value) == int or type(value) == float:
             return Ponto3D(self.x/value, self.y/value, self.z/value)
         else: raise TypeError()
@@ -444,8 +513,8 @@ class Ponto3D(Forma3D):
     def allPontos(self): return [self]
 
 class Linha3D(Forma3D):    
-    def __init__(self, *pontos:Ponto3D, contorno=None) -> None:
-        super().__init__(contorno)
+    def __init__(self, *pontos:Ponto3D, contorno=None, grossura_linha=1) -> None:
+        super().__init__(contorno=contorno, grossura_linha=grossura_linha)
 
         for ponto in pontos:
             if type(ponto) != Ponto3D:
@@ -460,9 +529,10 @@ class Linha3D(Forma3D):
     def allPontos(self) -> Ponto3D:
         return self.__pontos
 
+
 class Curva3D(Linha3D):
-    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int) -> None:
-        super().__init__(*pontos, contorno=contorno)
+    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int, grossura_linha=1) -> None:
+        super().__init__(*pontos, contorno=contorno, grossura_linha=grossura_linha)
         if type(gpoints) != int:
             raise TypeError()
         
@@ -473,7 +543,7 @@ class Curva3D(Linha3D):
         return self.pontos
     @cpoints.setter
     def cpoints(self, val) -> Ponto3D: 
-        if type(cpoints) != Ponto3D: raise TypeError()
+        if type(val) != Ponto3D: raise TypeError()
         self.pontos = val
 
     @property
@@ -485,13 +555,14 @@ class Curva3D(Linha3D):
         return self.__gpoints
     @gpoints.setter
     def gpoints(self, val) -> int: 
-        if type(gpoints) != int: raise TypeError()
+        if type(val) != int: raise TypeError()
         self.__gpoints = val
 
 class Bezier3D(Curva3D):
-    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int):
-        super().__init__(*pontos, contorno=contorno, gpoints=gpoints)
+    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int, grossura_linha=1):
+        super().__init__(*pontos, contorno=contorno, gpoints=gpoints, grossura_linha=grossura_linha)
 
+    """
     @property
     def allPontos(self) -> Ponto3D:
         pontos = super().allPontos
@@ -501,7 +572,7 @@ class Bezier3D(Curva3D):
         linhas_resultado = []
         
         # Para cada conjunto de 4 pontos consecutivos (P0,P1,P2,P3)
-        for i in range(len(pontos) - 3):
+        for i in range(0, len(pontos) - 3, 3):
             p0 = pontos[i]
             p1 = pontos[i + 1]
             p2 = pontos[i + 2]
@@ -521,10 +592,40 @@ class Bezier3D(Curva3D):
                 pontos_curva.append(Ponto3D(x, y, z))
 
         return pontos_curva
+    """
+
+    @property
+    def allPontos(self) -> List[Ponto3D]:
+        pontos = super().allPontos
+        if len(pontos) < 4:
+            raise ValueError("mínimo de 4 pontos para uma curva de Bézier")
+        
+        pontos_totais = [] # Lista que vai guardar TODOS os segmentos
+        
+        # Passo de 3 em 3 para juntar as curvas cúbicas nas pontas (P3 é a âncora)
+        for i in range(0, len(pontos) - 3, 3):
+            p0 = pontos[i]
+            p1 = pontos[i + 1]
+            p2 = pontos[i + 2]
+            p3 = pontos[i + 3]
+            
+            # Gera pontos deste segmento
+            for j in range(super().gpoints + 1):
+                t = j / super().gpoints
+
+                # Fórmula de Bézier cúbica
+                x = (1-t)**3 * p0.x + 3*(1-t)**2*t * p1.x + 3*(1-t)*t**2 * p2.x + t**3 * p3.x
+                y = (1-t)**3 * p0.y + 3*(1-t)**2*t * p1.y + 3*(1-t)*t**2 * p2.y + t**3 * p3.y
+                z = (1-t)**3 * p0.z + 3*(1-t)**2*t * p1.z + 3*(1-t)*t**2 * p2.z + t**3 * p3.z
+
+                # Adiciona na lista mestra
+                pontos_totais.append(Ponto3D(x, y, z))
+
+        return pontos_totais
 
 class BSpline3D(Curva3D):
-    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int):
-        super().__init__(*pontos, contorno=contorno, gpoints=gpoints)
+    def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int, grossura_linha=1):
+        super().__init__(*pontos, contorno=contorno, gpoints=gpoints, grossura_linha=grossura_linha)
         
     # Matriz de geometria da B-Spline uniforme cúbica
     # Para B-Spline: Q(t) = [t³ t² t 1] * M_bspline * [Pi Pi+1 Pi+2 Pi+3]ᵀ
@@ -623,7 +724,7 @@ class BSpline3D(Curva3D):
             t += delta
         
         return pontos
-
+    
     @property
     def allPontos(self) -> List[Ponto3D]:
         pontos_totais = []
@@ -646,8 +747,8 @@ class BSpline3D(Curva3D):
         return pontos_totais
 
 class Polígono3D(Forma3D):
-    def __init__(self, *pontos, contorno=None, enchimento=None):
-        super().__init__(contorno, enchimento)
+    def __init__(self, *pontos, contorno=None, enchimento=None, grossura_linha=1):
+        super().__init__(contorno, enchimento, grossura_linha=grossura_linha)
 
         for ponto in pontos: 
             if type(ponto) != Ponto3D: raise TypeError("pontos contém valores não-Ponto3Ds")
