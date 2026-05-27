@@ -1,4 +1,4 @@
-from Interface import CreationWindow, Transformacao
+from Interface import CreationWindow, SuperficieWindow, Transformacao
 from Geometrics import *
 from Objeto import *
 from Malha import *
@@ -25,7 +25,9 @@ class EngineController:
             self._on_create_obj_btn,
             self._on_remove_obj,
             self._on_open_queue,
-            self._on_clip_strategy_change
+            self._on_clip_strategy_change,
+            self._on_projection_mode_change,
+            self._on_create_superficie_btn,
         )
 
         self.c = self.ui.canvas
@@ -65,6 +67,11 @@ class EngineController:
         self.c.bind("<Button-4>", self._on_scroll_zoom)    # Linux scroll up
         self.c.bind("<Button-5>", self._on_scroll_zoom)    # Linux scroll down
         self.c.bind("<MouseWheel>", self._on_scroll_zoom)  # Windows/macOS
+
+        # Shift + Scroll do mouse: alterar cdv
+        self.c.bind("<Shift-Button-4>", self._on_shift_scroll_cdv)
+        self.c.bind("<Shift-Button-5>", self._on_shift_scroll_cdv)
+        self.c.bind("<Shift-MouseWheel>", self._on_shift_scroll_cdv)
 
         # Shift + Click direito: orbit (rotação da câmera pelo mouse)
         self.c.bind("<Shift-Button-3>", self._on_orbit_start)
@@ -147,6 +154,11 @@ class EngineController:
         creationWindow = CreationWindow(self.root, self.e, self._on_new_obj)
         apply_theme(creationWindow)
 
+    def _on_create_superficie_btn(self):
+        """Botão 'Criar superfície': abre janela de criação de superfície."""
+        win = SuperficieWindow(self.root, self.e, self._on_new_superficie)
+        apply_theme(win)
+
     def _on_new_obj(self, label, pos, rot, esc, pontos, cor_con, cor_enc, tipo):
         qtd_pontos = len(pontos)
         if qtd_pontos == 1:
@@ -170,6 +182,19 @@ class EngineController:
 
         obj = Objeto(malha, Ponto3D(*pos), Ponto3D(*rot), Ponto3D(*esc), label=label)
 
+        self.e.addObjeto(obj)
+        self.refresh()
+
+    def _on_new_superficie(self, nome, tipo, gpoints, retalhos, cor_con, cor_enc):
+        """Cria um objeto de superfície com os retalhos fornecidos."""
+        if tipo == "Bezier":
+            sup = SBezier3D(*retalhos, gpoints=gpoints,
+                            contorno=cor_con, enchimento=cor_enc)
+        else:  # BSpline
+            sup = SBSpline3D(*retalhos, gpoints=gpoints,
+                             contorno=cor_con, enchimento=cor_enc)
+
+        obj = Objeto(sup, Ponto3D.zero(), Ponto3D.zero(), Ponto3D.one(), label=nome)
         self.e.addObjeto(obj)
         self.refresh()
 
@@ -197,6 +222,11 @@ class EngineController:
             self.r.clipStrategyReta = CohenSutherland(pmin, pmax)
         elif strategy == "Liang-Barsky":
             self.r.clipStrategyReta = LiangBarsky(pmin, pmax)
+        self.refresh()
+
+    def _on_projection_mode_change(self, mode: str):
+        """Alterna entre projeção perspectiva e paralela ortogonal."""
+        self.r.projection_mode = mode
         self.refresh()
 
     # == Mouse Panning (Shift + Click Esquerdo) =====
@@ -261,6 +291,17 @@ class EngineController:
 
         # Move a câmera ao longo do raio
         self.r.pos = self.r.pos + world_dir * step
+        self.nextFrame()
+
+    # == Shift + Scroll Zoom (alterar CDV) =====
+    def _on_shift_scroll_cdv(self, event):
+        """Altera o campo de visão (cdv) com Shift+Scroll."""
+        if event.num == 4 or (hasattr(event, 'delta') and event.delta > 0):
+            # Scroll up -> Zoom in -> Diminuir cdv (teleobjetiva)
+            self.r.cdv = max(0.02, self.r.cdv / 1.1)
+        else:
+            # Scroll down -> Zoom out -> Aumentar cdv (grande angular)
+            self.r.cdv = min(50, self.r.cdv * 1.1)
         self.nextFrame()
 
     # == Mouse Orbit (Shift + Click Direito) =====

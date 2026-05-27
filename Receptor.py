@@ -8,13 +8,13 @@ class Receptor():
     """
     def __init__(self, pos:Ponto3D, rot:Ponto3D, esp:Espaço, cdv:float, ddv:float, tmt:float, clipStrategyReta:ClipStrategyReta, clipStrategyPoligono:ClipStrategyPoligono):
         """
-            pos = Posição inicial do receptor
-            rot = Rotação do programa
-            esp = Instância da classe Espaço com os objetos da cena
-            cdv = Campo de visão
-            ddv = Distância de visão
-            tmt = Tamanho da tela (ou Viewport)
-            clipStrategy = Stratégia de clipagem
+            pos             = Posição inicial do receptor (equivale ao VRP)
+            rot             = Rotação do programa (ao final, VPN = (0,0,1))
+            esp             = Instância da classe Espaço com os objetos da cena
+            cdv             = Campo de visão (controla grande-angular/teleobjetiva)
+            ddv             = Distância de visão
+            tmt             = Tamanho da tela (ou Viewport)
+            clipStrategy    = Stratégia de clipagem
         """
 
         if type(pos) != Ponto3D: raise TypeError("Posição deve ser do tipo Ponto3D")
@@ -34,6 +34,9 @@ class Receptor():
         self.__tmt = tmt
         self.__clipStrategyReta = clipStrategyReta
         self.__clipStrategyPoligono = clipStrategyPoligono
+
+        # Modo de projeção: 'perspectiva' ou 'ortogonal'
+        self.__projection_mode = 'perspectiva'
 
 
     # MOVIMENTAÇÕES
@@ -81,21 +84,36 @@ class Receptor():
         return formas, owners
 
     def _para_ppc(self, ponto: Ponto3D) -> tuple[Ponto2D, float]:
-        """Converte ponto do mundo para PPC (coordenadas -1 a 1) e retorna (Ponto2D, distância)"""
-        # Espaço da câmera
+        """Converte ponto do mundo para PPC (coordenadas -1 a 1) e retorna (Ponto2D, distância).
+
+        Suporta dois modos:
+          - 'perspectiva' : projeção perspectiva (COP no pos da câmera; área varia com z)
+          - 'ortogonal'   : projeção paralela ortogonal (raios paralelos ao eixo Z da câmera)
+        """
+        # Transforma para o SRC (Sistema de Referência da Câmera).
+        # Após esta transformação o VPN é (0,0,1), ou seja, paralelo ao eixo Z.
         p_cam = rel3(ponto - self.pos, self.rot)
         z = p_cam.z
         if z <= 0:
-            return None  # atrás da câmera
+            return None  # atrás do plano próximo da câmera
 
-        # Fator de projeção (tamanho da área de projeção na distância z)
-        largura, altura = self.viewAreaAtDimesion(z)
-        half_w = largura / 2
-        half_h = altura / 2
+        if self.__projection_mode == 'ortogonal':
+            # ── Projeção Paralela Ortogonal ─────────────────────────────────
+            # Ignora z: projeta X e Y diretamente (raios paralelos a Z)
+            escala = self.tmt * self.cdv
+            if escala < 1e-10:
+                return None
+            x_ppc = p_cam.x / escala
+            y_ppc = p_cam.y / escala
+        else:
+            # ── Projeção Perspectiva (COP = posição da câmera) ──────────────
+            # A área de projeção cresce proporcionalmente a z (divisão por z)
+            largura, altura = self.viewAreaAtDimesion(z)
+            half_w = largura / 2
+            half_h = altura / 2
+            x_ppc = p_cam.x / half_w
+            y_ppc = p_cam.y / half_h
 
-        # Coordenadas PPC
-        x_ppc = p_cam.x / half_w
-        y_ppc = p_cam.y / half_h
         return Ponto2D(x_ppc, y_ppc), p_cam.distância(Ponto3D.zero())
 
     def _ppc_para_viewport(self, ponto_ppc: Ponto2D) -> Ponto2D:
@@ -215,6 +233,17 @@ class Receptor():
     @clipStrategyReta.setter
     def clipStrategyReta(self, value):
         self.__clipStrategyReta = value
+
+    @property
+    def projection_mode(self) -> str:
+        """Modo de projeção: 'perspectiva' ou 'ortogonal'."""
+        return self.__projection_mode
+
+    @projection_mode.setter
+    def projection_mode(self, value: str):
+        if value not in ('perspectiva', 'ortogonal'):
+            raise ValueError("projection_mode deve ser 'perspectiva' ou 'ortogonal'")
+        self.__projection_mode = value
 
     @property
     def clipStrategyPoligono(self):

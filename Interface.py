@@ -322,13 +322,238 @@ class CreationWindow(tk.Toplevel):
 
         self.destroy()
 
+class SuperficieWindow(tk.Toplevel):
+    """Janela de criação de superfícies cúbicas de Bézier ou B-Spline por retalhos.
+
+    Cada retalho é uma matriz 4×4 de Ponto3D inserida no formato:
+        (x,y,z),(x,y,z),(x,y,z),(x,y,z);  ← linha 0
+        (x,y,z),(x,y,z),(x,y,z),(x,y,z);  ← linha 1
+        (x,y,z),(x,y,z),(x,y,z),(x,y,z);  ← linha 2
+        (x,y,z),(x,y,z),(x,y,z),(x,y,z)   ← linha 3
+    (separadas por ';', 4 pontos por linha, 16 no total)
+    """
+
+    def __init__(self, root, e, add_cb):
+        super().__init__(root)
+        self.title("Nova Superfície")
+        self.geometry("560x700")
+        self.resizable(True, True)
+
+        self.e = e
+        self.add_cb = add_cb
+        self._retalho_vars: list[tk.StringVar] = []   # StringVar de cada retalho
+
+        main = ttk.Frame(self, padding=12)
+        main.pack(fill=tk.BOTH, expand=True)
+
+        # ── Nome ─────────────────────────────────────────────────────────────
+        nome_f = ttk.Frame(main)
+        nome_f.pack(fill=tk.X, pady=(0, 6))
+        ttk.Label(nome_f, text="Nome:").pack(side=tk.LEFT, padx=(0, 4))
+        self.var_nome = tk.StringVar(value=self._name_obj())
+        ttk.Entry(nome_f, textvariable=self.var_nome, width=30).pack(side=tk.LEFT)
+
+        # ── Tipo ─────────────────────────────────────────────────────────────
+        tipo_f = ttk.LabelFrame(main, text="Tipo de Superfície")
+        tipo_f.pack(fill=tk.X, pady=(0, 6))
+        self.var_tipo = tk.StringVar(value="Bezier")
+        ttk.Radiobutton(tipo_f, text="Bézier",  variable=self.var_tipo, value="Bezier").pack(side=tk.LEFT, padx=10, pady=4)
+        ttk.Radiobutton(tipo_f, text="B-Spline", variable=self.var_tipo, value="BSpline").pack(side=tk.LEFT, padx=10, pady=4)
+
+        # ── Gpoints e Cor ────────────────────────────────────────────────────
+        cfg_f = ttk.Frame(main)
+        cfg_f.pack(fill=tk.X, pady=(0, 6))
+
+        ttk.Label(cfg_f, text="Resolução (gpoints):").pack(side=tk.LEFT, padx=(0, 4))
+        self.var_gpoints = tk.IntVar(value=15)
+        ttk.Spinbox(cfg_f, from_=3, to=50, textvariable=self.var_gpoints, width=5).pack(side=tk.LEFT, padx=(0, 16))
+
+        ttk.Label(cfg_f, text="Contorno:").pack(side=tk.LEFT, padx=(0, 4))
+        self.var_con = tk.StringVar(value="#4488FF")
+        self.btn_con = tk.Button(cfg_f, bg=self.var_con.get(), width=2, command=self._escolher_cor)
+        self.btn_con.pack(side=tk.LEFT)
+
+        ttk.Label(cfg_f, text="Preench.:").pack(side=tk.LEFT, padx=(10, 4))
+        self.var_enc = tk.StringVar(value="")
+        self.btn_enc = tk.Button(cfg_f, bg="#888888", width=2, command=self._escolher_enc)
+        self.btn_enc.pack(side=tk.LEFT)
+        self.var_transp = tk.BooleanVar(value=True)
+        ttk.Checkbutton(cfg_f, text="Transparente", variable=self.var_transp,
+                        command=self._on_transp).pack(side=tk.LEFT, padx=6)
+
+        # ── Área de retalhos ─────────────────────────────────────────────────
+        retalhos_lf = ttk.LabelFrame(main, text="Retalhos (matriz 4×4 de pontos de controle)")
+        retalhos_lf.pack(fill=tk.BOTH, expand=True, pady=(0, 6))
+
+        hint = ("Formato por retalho: 4 linhas separadas por  ';'\n"
+                "Cada linha: (x,y,z),(x,y,z),(x,y,z),(x,y,z)\n"
+                "Exemplo linha:  (0,0,0),(1,0,0),(2,0,0),(3,0,0)")
+        ttk.Label(retalhos_lf, text=hint, font=("Courier", 8),
+                  foreground=FG_DIM).pack(anchor=tk.W, padx=6, pady=(4, 2))
+
+        # Canvas scrollável para os retalhos
+        self._ret_canvas = tk.Canvas(retalhos_lf, highlightthickness=0,
+                                     bg=BG_PANEL, height=340)
+        _scroll = ttk.Scrollbar(retalhos_lf, orient="vertical",
+                                command=self._ret_canvas.yview)
+        self._ret_inner = ttk.Frame(self._ret_canvas)
+        self._ret_inner.bind(
+            "<Configure>",
+            lambda e: self._ret_canvas.configure(
+                scrollregion=self._ret_canvas.bbox("all")))
+        self._ret_canvas.create_window((0, 0), window=self._ret_inner, anchor="nw")
+        self._ret_canvas.configure(yscrollcommand=_scroll.set)
+        self._ret_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        _scroll.pack(side=tk.RIGHT, fill=tk.Y)
+
+        self._ret_canvas.bind("<Button-4>", lambda e: self._ret_canvas.yview_scroll(-1, "units"))
+        self._ret_canvas.bind("<Button-5>", lambda e: self._ret_canvas.yview_scroll(1, "units"))
+
+        # Botões de retalho
+        btn_f = ttk.Frame(main)
+        btn_f.pack(fill=tk.X, pady=(0, 4))
+        ttk.Button(btn_f, text="+ Adicionar retalho",
+                   command=self._add_retalho).pack(side=tk.LEFT, padx=(0, 6))
+        ttk.Button(btn_f, text="− Remover último",
+                   command=self._remove_last_retalho).pack(side=tk.LEFT)
+
+        # ── Botões finais ─────────────────────────────────────────────────────
+        final_f = ttk.Frame(main)
+        final_f.pack(fill=tk.X)
+        ttk.Button(final_f, text="Cancelar", command=self.destroy).pack(side=tk.LEFT)
+        ttk.Button(final_f, text="Criar Superfície", style="Accent.TButton",
+                   command=self._criar).pack(side=tk.RIGHT)
+
+        # Adiciona 1 retalho inicial de exemplo
+        self._add_retalho(exemplo=True)
+
+    # ── helpers de cor ───────────────────────────────────────────────────────
+    def _escolher_cor(self):
+        cor = colorchooser.askcolor(title="Cor do Contorno")[1]
+        if cor:
+            self.var_con.set(cor)
+            self.btn_con.config(bg=cor)
+
+    def _escolher_enc(self):
+        cor = colorchooser.askcolor(title="Cor do Preenchimento")[1]
+        if cor:
+            self.var_enc.set(cor)
+            self.btn_enc.config(bg=cor)
+
+    def _on_transp(self):
+        if self.var_transp.get():
+            self.btn_enc.config(state=tk.DISABLED)
+        else:
+            self.btn_enc.config(state=tk.NORMAL)
+
+    # ── gestão de retalhos ───────────────────────────────────────────────────
+    def _add_retalho(self, exemplo=False):
+        idx = len(self._retalho_vars) + 1
+        var = tk.StringVar()
+
+        if exemplo and idx == 1:
+            # Retalho de exemplo: plano horizontal simples
+            var.set(
+                "(0,0,0),(1,0,0),(2,0,0),(3,0,0);"
+                "(0,1,0),(1,1,1),(2,1,1),(3,1,0);"
+                "(0,2,0),(1,2,1),(2,2,1),(3,2,0);"
+                "(0,3,0),(1,3,0),(2,3,0),(3,3,0)"
+            )
+
+        self._retalho_vars.append(var)
+
+        frame = ttk.LabelFrame(self._ret_inner, text=f"Retalho {idx}")
+        frame.pack(fill=tk.X, padx=6, pady=4)
+
+        ttk.Entry(frame, textvariable=var, width=60,
+                  font=("Courier", 8)).pack(fill=tk.X, padx=4, pady=4)
+
+        self._ret_canvas.update_idletasks()
+        self._ret_canvas.yview_moveto(1.0)
+
+    def _remove_last_retalho(self):
+        if not self._retalho_vars:
+            return
+        self._retalho_vars.pop()
+        children = self._ret_inner.winfo_children()
+        if children:
+            children[-1].destroy()
+
+    # ── parsing ──────────────────────────────────────────────────────────────
+    @staticmethod
+    def _parse_retalho(texto: str):
+        """
+        Parseia um retalho no formato:
+            (x,y,z),(x,y,z),(x,y,z),(x,y,z);...;...
+        Retorna lista de 4 listas de 4 Ponto3D, ou lança ValueError.
+        """
+        import re
+        linhas = [l.strip() for l in texto.strip().split(';')]
+        if len(linhas) != 4:
+            raise ValueError(f"Esperado 4 linhas separadas por ';', obtido {len(linhas)}")
+        retalho = []
+        for li, linha in enumerate(linhas):
+            grupos = re.findall(r'\(([^)]+)\)', linha)
+            if len(grupos) != 4:
+                raise ValueError(
+                    f"Linha {li+1}: esperados 4 pontos, obtidos {len(grupos)}")
+            fila = []
+            for g in grupos:
+                vals = [v.strip() for v in g.split(',')]
+                if len(vals) != 3:
+                    raise ValueError(f"Ponto ({g}) não tem 3 coordenadas")
+                fila.append(Ponto3D(float(vals[0]), float(vals[1]), float(vals[2])))
+            retalho.append(fila)
+        return retalho
+
+    # ── criação final ────────────────────────────────────────────────────────
+    def _name_obj(self):
+        count = len(self.e.objetos) + 1
+        while True:
+            name = f"Sup{count}"
+            for o in self.e.objetos:
+                if o.label == name:
+                    count += 1
+                    break
+            else:
+                return name
+
+    def _criar(self):
+        if not self._retalho_vars:
+            messagebox.showerror("Erro", "Adicione pelo menos um retalho.")
+            return
+
+        retalhos = []
+        for i, var in enumerate(self._retalho_vars):
+            texto = var.get().strip()
+            if not texto:
+                messagebox.showerror("Erro", f"Retalho {i+1} está vazio.")
+                return
+            try:
+                retalho = self._parse_retalho(texto)
+            except ValueError as ex:
+                messagebox.showerror("Erro", f"Retalho {i+1}: {ex}")
+                return
+            retalhos.append(retalho)
+
+        nome   = self.var_nome.get()
+        tipo   = self.var_tipo.get()
+        gp     = int(self.var_gpoints.get())
+        con    = self.var_con.get()
+        enc    = None if self.var_transp.get() else self.var_enc.get()
+
+        self.add_cb(nome, tipo, gp, retalhos, con, enc)
+        self.destroy()
+
+
 class Transformacao(tk.Toplevel):
     """Janela de transformação com fila de operações sequenciais."""
 
     _TIPO_LABELS = {
-        "Posição":  ("dx", "dy", "dz"),
-        "Rotação":  ("rx", "ry", "rz"),
-        "Escala":   ("sx", "sy", "sz"),
+        "Posição":     ("dx", "dy", "dz"),
+        "Rotação":     ("rx", "ry", "rz"),
+        "Escala":      ("sx", "sy", "sz"),
+        "Rotação Eixo": None,  # tratamento especial
     }
 
     def __init__(self, root, obj, apply_queue_cb):
@@ -349,15 +574,16 @@ class Transformacao(tk.Toplevel):
         tipo_frame.pack(fill=tk.X, padx=0, pady=(0, 8))
 
         self.var_tipo = tk.StringVar(value="Posição")
-        for tipo in ("Posição", "Rotação", "Escala"):
+        for tipo in ("Posição", "Rotação", "Escala", "Rotação Eixo"):
             ttk.Radiobutton(
                 tipo_frame, text=tipo,
                 variable=self.var_tipo, value=tipo,
                 command=self._on_tipo_change
-            ).pack(side=tk.LEFT, padx=10, pady=6)
+            ).pack(side=tk.LEFT, padx=6, pady=6)
 
+        # Frame padrão (3 campos: Posição, Rotação, Escala)
         self.entry_frame = ttk.LabelFrame(main_frame, text="Valores")
-        self.entry_frame.pack(fill=tk.X, padx=0, pady=(0, 8))
+        self.entry_frame.pack(fill=tk.X, padx=0, pady=(0, 4))
 
         self.entry_vars: list[tk.DoubleVar] = []
         self.entry_labels: list[ttk.Label] = []
@@ -372,6 +598,24 @@ class Transformacao(tk.Toplevel):
             self.entry_labels.append(lbl)
             self.entry_vars.append(var)
             self.entry_widgets.append(ent)
+
+        # Frame especial para Rotação Eixo (7 campos)
+        self.eixo_frame = ttk.LabelFrame(main_frame, text="Eixo Arbitário (ponto + direção + ângulo)")
+        _eixo_fields = [
+            ("px", 0.0), ("py", 0.0), ("pz", 0.0),
+            ("dx", 0.0), ("dy", 0.0), ("dz", 1.0),
+            ("θ°",  0.0),
+        ]
+        self.eixo_vars: list[tk.DoubleVar] = []
+        for col, (nome, val) in enumerate(_eixo_fields):
+            row_e = col // 4
+            col_e = col % 4
+            ttk.Label(self.eixo_frame, text=f"{nome}:").grid(
+                row=row_e, column=col_e*2, padx=(6,1), pady=4, sticky=tk.E)
+            v = tk.DoubleVar(value=val)
+            ttk.Entry(self.eixo_frame, textvariable=v, width=6).grid(
+                row=row_e, column=col_e*2+1, padx=(0,4), pady=4)
+            self.eixo_vars.append(v)
 
         self._on_tipo_change()
 
@@ -426,11 +670,16 @@ class Transformacao(tk.Toplevel):
 
     def _on_tipo_change(self):
         tipo = self.var_tipo.get()
-        axis_names = self._TIPO_LABELS[tipo]
-        for i, name in enumerate(axis_names):
-            self.entry_labels[i].config(text=f"{name}:")
-            # reset to sensible defaults
-            self.entry_vars[i].set(1.0 if tipo == "Escala" else 0.0)
+        if tipo == "Rotação Eixo":
+            self.entry_frame.pack_forget()
+            self.eixo_frame.pack(fill=tk.X, padx=0, pady=(0, 4))
+        else:
+            self.eixo_frame.pack_forget()
+            self.entry_frame.pack(fill=tk.X, padx=0, pady=(0, 4))
+            axis_names = self._TIPO_LABELS[tipo]
+            for i, name in enumerate(axis_names):
+                self.entry_labels[i].config(text=f"{name}:")
+                self.entry_vars[i].set(1.0 if tipo == "Escala" else 0.0)
 
     def _on_mouse_wheel(self, event):
         if event.num == 5 or event.delta < 0:
@@ -454,6 +703,7 @@ class Transformacao(tk.Toplevel):
             "Posição": ("dx", "dy", "dz"),
             "Rotação": ("rx", "ry", "rz"),
             "Escala":  ("sx", "sy", "sz"),
+            "Rotação Eixo": ("px","py","pz","dx","dy","dz","θ°"),
         }
 
         for idx, (tipo, vals) in enumerate(self._queue):
@@ -467,12 +717,12 @@ class Transformacao(tk.Toplevel):
             ).pack(side=tk.LEFT, padx=(6, 4), pady=4)
 
             ttk.Label(
-                row, text=tipo, width=8,
+                row, text=tipo, width=10,
                 foreground=FG_ACCENT, font=FONT_MONO_B,
                 style="Card.TLabel"
             ).pack(side=tk.LEFT, padx=(0, 6), pady=4)
 
-            axes = axis_map[tipo]
+            axes = axis_map.get(tipo, ())
             for ax, v in zip(axes, vals):
                 ttk.Label(
                     row, text=f"{ax}={v:+.2f}",
@@ -491,7 +741,10 @@ class Transformacao(tk.Toplevel):
     def _add_transform(self):
         tipo = self.var_tipo.get()
         try:
-            vals = tuple(v.get() for v in self.entry_vars)
+            if tipo == "Rotação Eixo":
+                vals = tuple(v.get() for v in self.eixo_vars)  # 7 valores
+            else:
+                vals = tuple(v.get() for v in self.entry_vars)  # 3 valores
         except tk.TclError:
             return
 
@@ -515,7 +768,7 @@ class Transformacao(tk.Toplevel):
 
 class NavigationPanel(ttk.Frame):
     """ Painel de navegação """
-    def __init__(self, root, move_cb, rot_cb, zoom_cb, clip_strategy_cb=None):
+    def __init__(self, root, move_cb, rot_cb, zoom_cb, clip_strategy_cb=None, projection_mode_cb=None):
         super().__init__(root, width=220, style="Panel.TFrame")
  
         self.label = ttk.Label(self, text="Navegação", font=("Arial", 10, "bold"))
@@ -542,16 +795,39 @@ class NavigationPanel(ttk.Frame):
             command=_on_clip_change
         ).pack(anchor=tk.W, padx=8, pady=2)
  
-        # zoom
-        zoom_frame = ttk.Frame(self)
-        zoom_frame.pack(side=tk.RIGHT, padx=30, anchor=tk.CENTER)
- 
-        ttk.Label(zoom_frame, text="Zoom", font=("Arial", 10, "bold")).pack(pady=(0, 2))
-        ttk.Button(zoom_frame, text="- Z", width=14, command=lambda: zoom_cb('z')).pack(pady=2)
-        ttk.Button(zoom_frame, text="+ X", width=14, command=lambda: zoom_cb('x')).pack(pady=2)
- 
- 
- 
+        # ── Projeção ──────────────────────────────────────────────────────────
+        proj_frame = ttk.LabelFrame(self, text="Projeção", style="Panel.TLabelframe")
+        proj_frame.pack(side=tk.LEFT, padx=(4, 10), pady=4, anchor=tk.CENTER)
+
+        self.var_proj = tk.StringVar(value="perspectiva")
+
+        def _on_proj_change():
+            if projection_mode_cb:
+                projection_mode_cb(self.var_proj.get())
+
+        ttk.Radiobutton(
+            proj_frame, text="Perspectiva",
+            variable=self.var_proj, value="perspectiva",
+            command=_on_proj_change
+        ).pack(anchor=tk.W, padx=8, pady=2)
+
+        ttk.Radiobutton(
+            proj_frame, text="Ortogonal",
+            variable=self.var_proj, value="ortogonal",
+            command=_on_proj_change
+        ).pack(anchor=tk.W, padx=8, pady=2)
+
+        # ── COP / Zoom (grande-angular ↔ teleobjetiva) ────────────────────────
+        zoom_frame = ttk.LabelFrame(self, text="COP (cdv)", style="Panel.TLabelframe")
+        zoom_frame.pack(side=tk.RIGHT, padx=10, anchor=tk.CENTER)
+
+        ttk.Label(zoom_frame, text="Grande Angular", font=("Arial", 7)).pack(pady=(2, 0))
+        ttk.Button(zoom_frame, text="+ Z (grande ang.)", width=16,
+                   command=lambda: zoom_cb('z')).pack(pady=1, padx=4)
+        ttk.Button(zoom_frame, text="- X (teleobjetiva)", width=16,
+                   command=lambda: zoom_cb('x')).pack(pady=1, padx=4)
+        ttk.Label(zoom_frame, text="Teleobjetiva", font=("Arial", 7)).pack(pady=(0, 2))
+
         ctrl_frame = ttk.Frame(self)
         ctrl_frame.pack(expand=True, pady=(0, 10))
  
@@ -800,6 +1076,8 @@ class EngineUI(ttk.Frame):
                 removeObj_cb,
                 openQueue_cb,
                 clipStrategy_cb=None,
+                projectionMode_cb=None,
+                createSurface_cb=None,
                 ):
         
         super().__init__(root)
@@ -845,13 +1123,21 @@ class EngineUI(ttk.Frame):
 
     
         self.btn_create = ttk.Button(left, text="+ Criar objeto", command=createObj_cb)
-        self.btn_create.pack(side=tk.BOTTOM, fill=tk.X, padx=8, pady=(0, 8))
+        self.btn_create.pack(side=tk.BOTTOM, fill=tk.X, padx=8, pady=(0, 2))
+
+        self.btn_create_surf = ttk.Button(
+            left, text="+ Criar superfície",
+            command=(createSurface_cb if createSurface_cb else lambda: None))
+        self.btn_create_surf.pack(side=tk.BOTTOM, fill=tk.X, padx=8, pady=(0, 6))
 
         self.displayFile = DisplayFilePanel(left, e, selectObj_cb)
         self.displayFile.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-
-        self.navigation = NavigationPanel(bottom, moveCamera_cb, rotateCamera_cb, zoomCamera_cb, clipStrategy_cb)
+        self.navigation = NavigationPanel(
+            bottom, moveCamera_cb, rotateCamera_cb, zoomCamera_cb,
+            clip_strategy_cb=clipStrategy_cb,
+            projection_mode_cb=projectionMode_cb
+        )
         self.navigation.pack(side=tk.BOTTOM, fill=tk.X)
 
     def _build_menu(self, e, refresh_cb):

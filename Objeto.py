@@ -1,5 +1,7 @@
 import copy
+import math
 from Malha import *
+from Geometrics import rot_eixo_arbitrario
 
 class Objeto():
     """ Um objeto da cena. É composto basicamente de uma malha, isto é, um conjunto
@@ -7,11 +9,11 @@ class Objeto():
         de modificar sua aparência na cena. 
     """
     def __init__(self, malha:Malha, posicao:Ponto3D, rotacao:Ponto3D, escala:Ponto3D, label:str="Label"):
-        if type(malha) != Malha != None: raise TypeError()
-        if type(posicao) != Ponto3D != None: raise TypeError()
-        if type(rotacao) != Ponto3D != None: raise TypeError()
-        if type(escala) != Ponto3D != None: raise TypeError()
-        if type(label) != str != None: raise TypeError()
+        if not isinstance(malha, Malha): raise TypeError("malha deve ser Malha ou subclasse")
+        if not isinstance(posicao, Ponto3D): raise TypeError()
+        if not isinstance(rotacao, Ponto3D): raise TypeError()
+        if not isinstance(escala, Ponto3D): raise TypeError()
+        if type(label) != str: raise TypeError()
 
         self.__malha = malha
         self.__posicao = posicao
@@ -22,6 +24,21 @@ class Objeto():
     @property
     def malha(self):
         """ Retorna a malha já transformada """
+        from Malha import Superficie3D
+
+        # Caso especial: superfície com múltiplos retalhos
+        if isinstance(self.__malha, Superficie3D):
+            sup = copy.deepcopy(self.__malha)
+            # Aplica transformação em cada ponto de controle dos retalhos
+            for retalho in sup.retalhos:
+                for linha in retalho:
+                    for vertice in linha:
+                        vertice_escalado = vertice * self.escala
+                        vertice_rotacionado = rel3(vertice_escalado, self.rotacao)
+                        nvertice = self.posicao + vertice_rotacionado
+                        vertice.x, vertice.y, vertice.z = nvertice.x, nvertice.y, nvertice.z
+            return sup
+
         nmalha = Malha([])
 
         for forma in self.__malha.formas:
@@ -80,21 +97,51 @@ class Objeto():
 
 
     def apply_changes(self, queue: list):
-        for tipo, (v0, v1, v2) in queue:
+        for entry in queue:
+            tipo = entry[0]
+            vals = entry[1]
+
             if tipo == "Posição":
+                v0, v1, v2 = vals
                 self.posicao.x += v0
                 self.posicao.y += v1
                 self.posicao.z += v2
 
             elif tipo == "Rotação":
+                v0, v1, v2 = vals
                 self.rotacao.x += v0
                 self.rotacao.y += v1
                 self.rotacao.z += v2
 
             elif tipo == "Escala":
+                v0, v1, v2 = vals
                 self.escala.x *= v0
                 self.escala.y *= v1
                 self.escala.z *= v2
+
+            elif tipo == "Rotação Eixo":
+                # vals = (px, py, pz, dx, dy, dz, angulo_graus)
+                px, py, pz, dx, dy, dz, angulo_graus = vals
+                angulo_rad = math.radians(angulo_graus)
+
+                eixo_ponto = Ponto3D(px, py, pz)
+                eixo_dir   = Ponto3D(dx, dy, dz)
+
+                if isinstance(self.malhaPura, Superficie3D):
+                    # Aplica em pontos de controle dos retalhos
+                    for retalho in self.malhaPura.retalhos:
+                        for linha in retalho:
+                            for vertice in linha:
+                                novo = rot_eixo_arbitrario(vertice, eixo_ponto, eixo_dir, angulo_rad)
+                                vertice.x, vertice.y, vertice.z = novo.x, novo.y, novo.z
+                else:
+                    # Aplica a rotação em cada vértice da malha pura
+                    for forma in self.malhaPura.formas:
+                        for vertice in forma.allPontosR:
+                            novo = rot_eixo_arbitrario(vertice, eixo_ponto, eixo_dir, angulo_rad)
+                            vertice.x, vertice.y, vertice.z = novo.x, novo.y, novo.z
+
+
 """
     def apply_changes(self, queue: list):
         import math

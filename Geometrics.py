@@ -141,7 +141,7 @@ class Curva2D(Linha2D):
         return self.__cpoints
     @cpoints.setter
     def cpoints(self, val) -> Ponto2D: 
-        if type(cpoints) != Ponto2D: raise TypeError()
+        if type(val) != Ponto2D: raise TypeError()
         self.__cpoints = val
 
     @property
@@ -157,7 +157,7 @@ class Curva2D(Linha2D):
         return self.__subdivs
     @subdivs.setter
     def subdivs(self, val) -> int: 
-        if type(subdivs) != int: raise TypeError()
+        if type(val) != int: raise TypeError()
         self.__subdivs = val
 
 class Bezier2D(Curva2D):
@@ -807,3 +807,49 @@ def rel3(ponto, rotacao):
            y * math.sin(rx) + z * math.cos(rx)
 
     return Ponto3D(x, y, z)
+
+def rot_eixo_arbitrario(ponto: 'Ponto3D', eixo_ponto: 'Ponto3D', eixo_dir: 'Ponto3D', angulo: float) -> 'Ponto3D':
+    """Rotaciona 'ponto' em torno de um eixo arbitrário por composição de transformações.
+
+    Algoritmo (composição de rotações básicas):
+        1. T^-1   — Translada de forma que o ponto do eixo vá para a origem
+        2. Rz(-theta) — Rotaciona em torno de Z para trazer o eixo ao plano XZ
+                    onde theta = atan2(uy, ux)
+        3. Ry(-beta) — Rotaciona em torno de Y para alinhar o eixo com Z
+                    onde beta = atan2(d_xy, uz), d_xy = sqrt(ux²+uy²)
+        4. Rz(angulo)  — Aplica a rotação desejada em torno de Z
+        5. Ry(beta)  — Desfaz o passo 3
+        6. Rz(theta)  — Desfaz o passo 2
+        7. T      — Translada de volta
+    """
+    a, b, c = eixo_dir.x, eixo_dir.y, eixo_dir.z
+    mag = (a*a + b*b + c*c) ** 0.5
+    if mag < 1e-10:
+        return ponto          # eixo degenerado — sem rotação
+    a, b, c = a / mag, b / mag, c / mag
+
+    # 1. Translada para a origem do eixo
+    p = ponto - eixo_ponto
+
+    # 2. Rz(-α): coloca a projeção do eixo no plano XZ (eixo fica em XZ)
+    alpha = math.atan2(b, a)
+    p = rel3(p, Ponto3D(0, 0, -alpha))
+
+    # 3. Ry(-β): alinha o eixo (agora em XZ) com o eixo Z
+    d_xy = (a*a + b*b) ** 0.5
+    beta = math.atan2(d_xy, c)
+    p = rel3(p, Ponto3D(0, -beta, 0))
+
+    # 4. Rz(θ): rotação desejada em torno de Z
+    p = rel3(p, Ponto3D(0, 0, angulo))
+
+    # 5. Ry(β): desfaz o passo 3
+    p = rel3(p, Ponto3D(0, beta, 0))
+
+    # 6. Rz(α): desfaz o passo 2
+    p = rel3(p, Ponto3D(0, 0, alpha))
+
+    # 7. Translada de volta
+    p = p + eixo_ponto
+
+    return p
