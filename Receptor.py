@@ -8,21 +8,21 @@ class Receptor():
     """
     def __init__(self, pos:Ponto3D, rot:Ponto3D, esp:Espaço, cdv:float, ddv:float, tmt:float, clipStrategyReta:ClipStrategyReta, clipStrategyPoligono:ClipStrategyPoligono):
         """
-            pos = Posição inicial do receptor
-            rot = Rotação do programa
-            esp = Instância da classe Espaço com os objetos da cena
-            cdv = Campo de visão
-            ddv = Distância de visão
-            tmt = Tamanho da tela (ou Viewport)
-            clipStrategy = Stratégia de clipagem
+            pos             = Posição inicial do receptor (equivale ao VRP)
+            rot             = Rotação do programa (ao final, VPN = (0,0,1))
+            esp             = Instância da classe Espaço com os objetos da cena
+            cdv             = Campo de visão (controla grande-angular/teleobjetiva)
+            ddv             = Distância de visão
+            tmt             = Tamanho da tela (ou Viewport)
+            clipStrategy    = Stratégia de clipagem
         """
 
-        if type(pos) != Ponto3D: raise TypeError()
-        if type(rot) != Ponto3D: raise TypeError()
-        if type(esp) != Espaço: raise TypeError()
-        if type(cdv) != float and type(cdv) != int: raise TypeError()
-        if type(ddv) != float and type(ddv) != int: raise TypeError()
-        if type(tmt) != float and type(tmt) != int: raise TypeError()
+        if type(pos) != Ponto3D: raise TypeError("Posição deve ser do tipo Ponto3D")
+        if type(rot) != Ponto3D: raise TypeError("Rotação deve ser do tipo Ponto3D")
+        if type(esp) != Espaço: raise TypeError("Espaço deve ser do tipo Espaço")
+        if type(cdv) != float and type(cdv) != int: raise TypeError("Campo de visão deve ser do tipo float ou int")
+        if type(ddv) != float and type(ddv) != int: raise TypeError("Distância de visão deve ser do tipo float ou int")
+        if type(tmt) != float and type(tmt) != int: raise TypeError("Tamanho da tela deve ser do tipo float ou int")
 #        if not (type(clipStrategyReta) is ClipStrategyReta): raise TypeError()
 #        if not (type(clipStrategyPoligono) is ClipStrategyPoligono): raise TypeError()
 
@@ -35,23 +35,38 @@ class Receptor():
         self.__clipStrategyReta = clipStrategyReta
         self.__clipStrategyPoligono = clipStrategyPoligono
 
+        # Modo de projeção: 'perspectiva' ou 'ortogonal'
+        self.__projection_mode = 'perspectiva'
+
 
     # MOVIMENTAÇÕES
-    def moveFrente(self) -> None:
-        rotX = self.rot.x
-        rotY = self.rot.y
-        rotZ = self.rot.z
+    def direction_forward(self) -> Ponto3D:
+        """Vetor unitário na direção para onde a câmera olha."""
+        return rel3(Ponto3D(0, 0, 1), Ponto3D(-self.rot.x, -self.rot.y, -self.rot.z))
 
-        e = 0.1
-        move = (-math.sin(rotY), 0, math.cos(rotY))
+    def direction_right(self) -> Ponto3D:
+        """Vetor unitário para a direita da câmera."""
+        return rel3(Ponto3D(-1, 0, 0), Ponto3D(-self.rot.x, -self.rot.y, -self.rot.z))
 
-        self.pos.x += 0.1*move[0]
-        self.pos.y += 0.1*move[1]
-        self.pos.z += 0.1*move[2]
+    def direction_up(self) -> Ponto3D:
+        """Vetor unitário para cima da câmera."""
+        return rel3(Ponto3D(0, 1, 0), Ponto3D(-self.rot.x, -self.rot.y, -self.rot.z))
 
-    def worldToScreenRender(self) -> list[Forma2D]:
+    def mover(self, direcao: str, passo: float = 0.3) -> None:
+        """Move a câmera na direção indicada, relativa à sua orientação."""
+        if direcao == 'w':      d = self.direction_forward() * passo
+        elif direcao == 's':    d = self.direction_forward() * (-passo)
+        elif direcao == 'a':    d = self.direction_right()   * (-passo)
+        elif direcao == 'd':    d = self.direction_right()   * passo
+        elif direcao == 'e':    d = self.direction_up()      * passo
+        elif direcao == 'q':    d = self.direction_up()      * (-passo)
+        else: return
+        self.pos = self.pos + d
+
+    def worldToScreenRender(self) -> tuple[list[Forma2D], list]:
+        """Retorna (lista_formas_2d, lista_owner) onde owner[i] é o Objeto de formas[i]."""
         objetosVistos = self.esp.objetos
-        formas2D = []
+        formas2D = []  # (forma2d, dist, obj)
 
         for obj in objetosVistos:
             for forma in obj.malha.formas:
@@ -64,24 +79,41 @@ class Receptor():
                     self._processar_poligono(forma, obj, formas2D)
 
         formas2D.sort(key=lambda x: x[1], reverse=True)
-        return [f for f, _ in formas2D]
+        formas  = [f for f, _, _ in formas2D]
+        owners  = [o for _, _, o in formas2D]
+        return formas, owners
 
     def _para_ppc(self, ponto: Ponto3D) -> tuple[Ponto2D, float]:
-        """Converte ponto do mundo para PPC (coordenadas -1 a 1) e retorna (Ponto2D, distância)"""
-        # Espaço da câmera
+        """Converte ponto do mundo para PPC (coordenadas -1 a 1) e retorna (Ponto2D, distância).
+
+        Suporta dois modos:
+          - 'perspectiva' : projeção perspectiva (COP no pos da câmera; área varia com z)
+          - 'ortogonal'   : projeção paralela ortogonal (raios paralelos ao eixo Z da câmera)
+        """
+        # Transforma para o SRC (Sistema de Referência da Câmera).
+        # Após esta transformação o VPN é (0,0,1), ou seja, paralelo ao eixo Z.
         p_cam = rel3(ponto - self.pos, self.rot)
         z = p_cam.z
         if z <= 0:
-            return None  # atrás da câmera
+            return None  # atrás do plano próximo da câmera
 
-        # Fator de projeção (tamanho da área de projeção na distância z)
-        largura, altura = self.viewAreaAtDimesion(z)
-        half_w = largura / 2
-        half_h = altura / 2
+        if self.__projection_mode == 'ortogonal':
+            # ── Projeção Paralela Ortogonal ─────────────────────────────────
+            # Ignora z: projeta X e Y diretamente (raios paralelos a Z)
+            escala = self.tmt * self.cdv
+            if escala < 1e-10:
+                return None
+            x_ppc = p_cam.x / escala
+            y_ppc = p_cam.y / escala
+        else:
+            # ── Projeção Perspectiva (COP = posição da câmera) ──────────────
+            # A área de projeção cresce proporcionalmente a z (divisão por z)
+            largura, altura = self.viewAreaAtDimesion(z)
+            half_w = largura / 2
+            half_h = altura / 2
+            x_ppc = p_cam.x / half_w
+            y_ppc = p_cam.y / half_h
 
-        # Coordenadas PPC
-        x_ppc = p_cam.x / half_w
-        y_ppc = p_cam.y / half_h
         return Ponto2D(x_ppc, y_ppc), p_cam.distância(Ponto3D.zero())
 
     def _ppc_para_viewport(self, ponto_ppc: Ponto2D) -> Ponto2D:
@@ -100,7 +132,7 @@ class Receptor():
         # Clipping em PPC
         if self._clip_ponto_ppc(ponto_ppc):
             ponto_view = self._ppc_para_viewport(ponto_ppc)
-            formas2D.append((ponto_view, dist))
+            formas2D.append((ponto_view, dist, obj))
 
     def _processar_linha(self, forma: Linha3D, obj, formas2D):
         pontos_ppc = []
@@ -128,7 +160,7 @@ class Receptor():
 
                 linha2d = Linha2D(p1_view, p2_view, contorno=forma.contorno, grossura_linha=forma.grossura_linha)
 
-                formas2D.append((linha2d, dist_media))
+                formas2D.append((linha2d, dist_media, obj))
 
     def _processar_poligono(self, forma: Polígono3D, obj, formas2D):
         pontos_ppc = []
@@ -147,7 +179,7 @@ class Receptor():
         if clip_result:
             pontos_view = [self._ppc_para_viewport(p) for p in clip_result]
             poli2d = Polígono2D(*pontos_view, contorno=forma.contorno, enchimento=forma.enchimento, grossura_linha=forma.grossura_linha)
-            formas2D.append((poli2d, dist_media))
+            formas2D.append((poli2d, dist_media, obj))
 
     def _clip_ponto_ppc(self, ponto_ppc: Ponto2D) -> bool:
         """Clipping de ponto em PPC (janela -1 a 1)"""
@@ -201,6 +233,17 @@ class Receptor():
     @clipStrategyReta.setter
     def clipStrategyReta(self, value):
         self.__clipStrategyReta = value
+
+    @property
+    def projection_mode(self) -> str:
+        """Modo de projeção: 'perspectiva' ou 'ortogonal'."""
+        return self.__projection_mode
+
+    @projection_mode.setter
+    def projection_mode(self, value: str):
+        if value not in ('perspectiva', 'ortogonal'):
+            raise ValueError("projection_mode deve ser 'perspectiva' ou 'ortogonal'")
+        self.__projection_mode = value
 
     @property
     def clipStrategyPoligono(self):

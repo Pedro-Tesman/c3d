@@ -141,7 +141,7 @@ class Curva2D(Linha2D):
         return self.__cpoints
     @cpoints.setter
     def cpoints(self, val) -> Ponto2D: 
-        if type(cpoints) != Ponto2D: raise TypeError()
+        if type(val) != Ponto2D: raise TypeError()
         self.__cpoints = val
 
     @property
@@ -149,7 +149,7 @@ class Curva2D(Linha2D):
         return self.__gpoints
     @gpoints.setter
     def gpoints(self, val) -> int: 
-        if type(gpoints) != int: raise TypeError()
+        if type(val) != int: raise TypeError()
         self.__gpoints = val
 
     @property
@@ -157,13 +157,14 @@ class Curva2D(Linha2D):
         return self.__subdivs
     @subdivs.setter
     def subdivs(self, val) -> int: 
-        if type(subdivs) != int: raise TypeError()
+        if type(val) != int: raise TypeError()
         self.__subdivs = val
 
 class Bezier2D(Curva2D):
     def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int, subdivs:int, grossura_linha=1):
         super().__init__(*pontos, contorno=contorno, gpoints=gpoints, subdivs=subdivs, grossura_linha=grossura_linha)
 
+    """
     @property
     def allPontos(self) -> Ponto2D:
         pontos = super().allPontos
@@ -192,6 +193,34 @@ class Bezier2D(Curva2D):
                 pontos_curva.append(Ponto2D(x, y))
                     
         return pontos_curva
+    """
+
+    @property
+    def allPontos(self) -> List[Ponto2D]:
+        pontos = super().allPontos
+        if len(pontos) < 4:
+            raise ValueError("mínimo de 4 pontos para uma curva de Bézier")
+        
+        pontos_totais = [] # Lista mestra que acumula todos os pontos da curva
+        
+        # O loop agora avança de 3 em 3 para conectar os segmentos pelas pontas
+        for i in range(0, len(pontos) - 3, 3):
+            p0 = pontos[i]
+            p1 = pontos[i + 1]
+            p2 = pontos[i + 2]
+            p3 = pontos[i + 3]
+            
+            # Gera pontos da curva de Bézier cúbica para o segmento atual
+            for j in range(super().gpoints + 1):
+                t = j / super().gpoints
+                
+                # Fórmula de Bézier cúbica
+                x = (1-t)**3 * p0.x + 3*(1-t)**2*t * p1.x + 3*(1-t)*t**2 * p2.x + t**3 * p3.x
+                y = (1-t)**3 * p0.y + 3*(1-t)**2*t * p1.y + 3*(1-t)*t**2 * p2.y + t**3 * p3.y
+                
+                pontos_totais.append(Ponto2D(x, y))
+                    
+        return pontos_totais
 
 class BSpline2D(Curva2D):
     def __init__(self, *pontos:Ponto2D, contorno=None, gpoints:int, subdivs:int, grossura_linha=1):
@@ -312,7 +341,7 @@ class BSpline2D(Curva2D):
     @property
     def allPontos(self) -> List[Ponto2D]:
         pontos_totais = []
-        delta = 0.01
+        delta = 1 / self.gpoints
 
         # Para cada segmento (0 a n-4)
         for segmento in range(len(super().allPontos) - 3):
@@ -440,7 +469,7 @@ class Ponto3D(Forma3D):
             return Ponto3D(self.x*value.x, self.y*value.y, self.z*value.z)
         else: raise TypeError()
 
-    def __div__(self, value):
+    def __truediv__(self, value):
         if type(value) == int or type(value) == float:
             return Ponto3D(self.x/value, self.y/value, self.z/value)
         else: raise TypeError()
@@ -514,7 +543,7 @@ class Curva3D(Linha3D):
         return self.pontos
     @cpoints.setter
     def cpoints(self, val) -> Ponto3D: 
-        if type(cpoints) != Ponto3D: raise TypeError()
+        if type(val) != Ponto3D: raise TypeError()
         self.pontos = val
 
     @property
@@ -526,13 +555,14 @@ class Curva3D(Linha3D):
         return self.__gpoints
     @gpoints.setter
     def gpoints(self, val) -> int: 
-        if type(gpoints) != int: raise TypeError()
+        if type(val) != int: raise TypeError()
         self.__gpoints = val
 
 class Bezier3D(Curva3D):
     def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int, grossura_linha=1):
         super().__init__(*pontos, contorno=contorno, gpoints=gpoints, grossura_linha=grossura_linha)
 
+    """
     @property
     def allPontos(self) -> Ponto3D:
         pontos = super().allPontos
@@ -542,7 +572,7 @@ class Bezier3D(Curva3D):
         linhas_resultado = []
         
         # Para cada conjunto de 4 pontos consecutivos (P0,P1,P2,P3)
-        for i in range(len(pontos) - 3):
+        for i in range(0, len(pontos) - 3, 3):
             p0 = pontos[i]
             p1 = pontos[i + 1]
             p2 = pontos[i + 2]
@@ -562,6 +592,36 @@ class Bezier3D(Curva3D):
                 pontos_curva.append(Ponto3D(x, y, z))
 
         return pontos_curva
+    """
+
+    @property
+    def allPontos(self) -> List[Ponto3D]:
+        pontos = super().allPontos
+        if len(pontos) < 4:
+            raise ValueError("mínimo de 4 pontos para uma curva de Bézier")
+        
+        pontos_totais = [] # Lista que vai guardar TODOS os segmentos
+        
+        # Passo de 3 em 3 para juntar as curvas cúbicas nas pontas (P3 é a âncora)
+        for i in range(0, len(pontos) - 3, 3):
+            p0 = pontos[i]
+            p1 = pontos[i + 1]
+            p2 = pontos[i + 2]
+            p3 = pontos[i + 3]
+            
+            # Gera pontos deste segmento
+            for j in range(super().gpoints + 1):
+                t = j / super().gpoints
+
+                # Fórmula de Bézier cúbica
+                x = (1-t)**3 * p0.x + 3*(1-t)**2*t * p1.x + 3*(1-t)*t**2 * p2.x + t**3 * p3.x
+                y = (1-t)**3 * p0.y + 3*(1-t)**2*t * p1.y + 3*(1-t)*t**2 * p2.y + t**3 * p3.y
+                z = (1-t)**3 * p0.z + 3*(1-t)**2*t * p1.z + 3*(1-t)*t**2 * p2.z + t**3 * p3.z
+
+                # Adiciona na lista mestra
+                pontos_totais.append(Ponto3D(x, y, z))
+
+        return pontos_totais
 
 class BSpline3D(Curva3D):
     def __init__(self, *pontos:Ponto3D, contorno=None, gpoints:int, grossura_linha=1):
@@ -747,3 +807,49 @@ def rel3(ponto, rotacao):
            y * math.sin(rx) + z * math.cos(rx)
 
     return Ponto3D(x, y, z)
+
+def rot_eixo_arbitrario(ponto: 'Ponto3D', eixo_ponto: 'Ponto3D', eixo_dir: 'Ponto3D', angulo: float) -> 'Ponto3D':
+    """Rotaciona 'ponto' em torno de um eixo arbitrário por composição de transformações.
+
+    Algoritmo (composição de rotações básicas):
+        1. T^-1   — Translada de forma que o ponto do eixo vá para a origem
+        2. Rz(-theta) — Rotaciona em torno de Z para trazer o eixo ao plano XZ
+                    onde theta = atan2(uy, ux)
+        3. Ry(-beta) — Rotaciona em torno de Y para alinhar o eixo com Z
+                    onde beta = atan2(d_xy, uz), d_xy = sqrt(ux²+uy²)
+        4. Rz(angulo)  — Aplica a rotação desejada em torno de Z
+        5. Ry(beta)  — Desfaz o passo 3
+        6. Rz(theta)  — Desfaz o passo 2
+        7. T      — Translada de volta
+    """
+    a, b, c = eixo_dir.x, eixo_dir.y, eixo_dir.z
+    mag = (a*a + b*b + c*c) ** 0.5
+    if mag < 1e-10:
+        return ponto          # eixo degenerado — sem rotação
+    a, b, c = a / mag, b / mag, c / mag
+
+    # 1. Translada para a origem do eixo
+    p = ponto - eixo_ponto
+
+    # 2. Rz(-α): coloca a projeção do eixo no plano XZ (eixo fica em XZ)
+    alpha = math.atan2(b, a)
+    p = rel3(p, Ponto3D(0, 0, -alpha))
+
+    # 3. Ry(-β): alinha o eixo (agora em XZ) com o eixo Z
+    d_xy = (a*a + b*b) ** 0.5
+    beta = math.atan2(d_xy, c)
+    p = rel3(p, Ponto3D(0, -beta, 0))
+
+    # 4. Rz(θ): rotação desejada em torno de Z
+    p = rel3(p, Ponto3D(0, 0, angulo))
+
+    # 5. Ry(β): desfaz o passo 3
+    p = rel3(p, Ponto3D(0, beta, 0))
+
+    # 6. Rz(α): desfaz o passo 2
+    p = rel3(p, Ponto3D(0, 0, alpha))
+
+    # 7. Translada de volta
+    p = p + eixo_ponto
+
+    return p

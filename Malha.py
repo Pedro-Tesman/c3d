@@ -21,77 +21,122 @@ class Superficie3D(Malha):
             self.__retalhos.append(matriz)
 
         self.__gpoints = gpoints
+        self.__contorno = contorno
+        self.__enchimento = enchimento
 
     @property
-    def matriz(self):
-        return [self.allPontosR[i:i+4] for i in range(0, len(self.allPontosR), 4)]
+    def contorno(self) -> str:
+        return self.__contorno
+    @contorno.setter
+    def contorno(self, val) -> None:
+        self.__contorno = val
+
+    @property
+    def enchimento(self) -> str:
+        return self.__enchimento
+    @enchimento.setter
+    def enchimento(self, val) -> None:
+        self.__enchimento = val
 
     @property
     def gpoints(self) -> int: 
         return self.__gpoints
     @gpoints.setter
-    def gpoints(self, val) -> int: 
-        if type(gpoints) != int: raise TypeError()
+    def gpoints(self, val: int) -> None: 
+        if type(val) != int: raise TypeError()
         self.__gpoints = val
 
     @property
-    def retalhos(self) -> int: 
+    def retalhos(self) -> list: 
         return self.__retalhos
     @retalhos.setter
-    def retalhos(self, val) -> int: 
-        if type(retalhos) != int: raise TypeError()
+    def retalhos(self, val: list) -> None: 
+        if type(val) != list: raise TypeError()
         self.__retalhos = val
 
+    @property
+    def formas(self) -> list:
+        """Deve ser implementado pela subclasse."""
+        return []
+
+    def allPontosDeControle(self) -> List[Ponto3D]:
+        """Retorna todos os pontos de controle de todos os retalhos (flat list)."""
+        pts = []
+        for retalho in self.__retalhos:
+            for linha in retalho:
+                for p in linha:
+                    pts.append(p)
+        return pts
+
+
 class SBezier3D(Superficie3D):
-    def __init__(self, *pontos, contorno=None, enchimento=None, gpoints):
-        super().__init__(*pontos, contorno=contorno, enchimento=enchimento, gpoints=gpoints)
-    
-    def ponto_na_superficie(self, u: float, v: float) -> Ponto3D:
+    """Superfície cúbica de Bézier 3D com suporte a múltiplos retalhos."""
+
+    def __init__(self, *retalhos, contorno=None, enchimento=None, gpoints: int = 15):
+        """
+        Args:
+            *retalhos: Cada retalho é uma lista de 4 listas de 4 Ponto3D (matriz 4x4).
+            contorno:  Cor da borda (ex: '#FF0000').
+            enchimento: Cor do preenchimento ou None para wireframe.
+            gpoints:   Resolução da malha (número de subdivisões em u e v).
+        """
+        super().__init__(*retalhos, gpoints=gpoints,
+                         contorno=contorno, enchimento=enchimento)
+
+    def ponto_na_superficie(self, u: float, v: float, retalho_idx: int = 0) -> Ponto3D:
+        """Calcula ponto na superfície de Bézier usando polinômios de Bernstein."""
+        retalho = self.retalhos[retalho_idx]
         resultado = Ponto3D(0, 0, 0)
 
-        for i in range(4):  # i = 0..3 (linhas)
-            for j in range(4):  # j = 0..3 (colunas)
-                # Peso = Bernstein(u) * Bernstein(v)
+        for i in range(4):
+            for j in range(4):
                 peso = bernstein(3, i, u) * bernstein(3, j, v)
-
-                # Contribuição do ponto de controle
-                resultado.x += peso * self.retalhos[0][i][j].x
-                resultado.y += peso * self.retalhos[0][i][j].y
-                resultado.z += peso * self.retalhos[0][i][j].z
+                resultado.x += peso * retalho[i][j].x
+                resultado.y += peso * retalho[i][j].y
+                resultado.z += peso * retalho[i][j].z
 
         return resultado
 
     @property
-    def formas(self) -> list[Polígono3D]:
-        if len(self.retalhos[0]) < 2 or len(self.retalhos[0][0]) < 2:
+    def formas(self) -> List[Polígono3D]:
+        """Gera polígonos para todos os retalhos."""
+        if not self.retalhos:
             return []
-        
+
         poligonos = []
-        res = self.gpoints  # resolução
-        
-        # Gera malha de pontos (matriz de pontos)
-        pontos_matriz = []
-        for i in range(res + 1):
-            u = i / res
-            linha = []
-            for j in range(res + 1):
-                v = j / res
-                ponto = self.ponto_na_superficie(u, v)
-                linha.append(ponto)
-            pontos_matriz.append(linha)
-        
-        # Para cada célula da malha, cria um polígono (ou 2 triângulos)
-        for i in range(res):
-            for j in range(res):
-                # 4 vértices da célula (sentido anti-horário)
-                p00 = pontos_matriz[i][j]      # canto inferior-esquerdo
-                p01 = pontos_matriz[i][j+1]    # canto inferior-direito
-                p11 = pontos_matriz[i+1][j+1]  # canto superior-direito
-                p10 = pontos_matriz[i+1][j]    # canto superior-esquerdo
-                
-                poligono = Polígono3D(p00, p01, p11, p10)
-                poligonos.append(poligono)
-        
+        res = self.gpoints
+
+        for retalho_idx in range(len(self.retalhos)):
+            # Gera malha de pontos para este retalho
+            pontos_matriz = []
+            for i in range(res + 1):
+                u = i / res
+                linha = []
+                for j in range(res + 1):
+                    v = j / res
+                    ponto = self.ponto_na_superficie(u, v, retalho_idx)
+                    linha.append(ponto)
+                pontos_matriz.append(linha)
+
+            # Converte para polígonos (quad por célula)
+            for i in range(res):
+                for j in range(res):
+                    p00 = pontos_matriz[i][j]
+                    p01 = pontos_matriz[i][j + 1]
+                    p11 = pontos_matriz[i + 1][j + 1]
+                    p10 = pontos_matriz[i + 1][j]
+
+                    if self.enchimento:
+                        poligono = Polígono3D(p00, p01, p11, p10,
+                                              contorno=self.contorno,
+                                              enchimento=self.enchimento)
+                        poligonos.append(poligono)
+                    else:
+                        tri1 = Polígono3D(p00, p01, p11, contorno=self.contorno, enchimento=None)
+                        tri2 = Polígono3D(p00, p11, p10, contorno=self.contorno, enchimento=None)
+                        poligonos.append(tri1)
+                        poligonos.append(tri2)
+
         return poligonos
 
 class SBSpline3D(Superficie3D):

@@ -82,8 +82,6 @@ class CohenSutherland(ClipStrategyReta):
                 p2 = ponto_int
                 codigo2 = self.calcular_codigo(p2)
             
-            return (p1, p2)
-
 class LiangBarsky(ClipStrategyReta):
     def __init__(self, pmin:Ponto2D, pmax:Ponto2D):
         super().__init__(pmin, pmax)
