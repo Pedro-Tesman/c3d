@@ -125,7 +125,7 @@ class Canvas(tk.Canvas):
                 self.create_rectangle(cx - hs, cy - hs, cx + hs, cy + hs,
                                       outline=SEL_COLOR, fill=SEL_COLOR)
 
-    # ──── Hit-test ────────────────────────────────────────────────
+    # ---- Hit-test ------------------------------------------------
     def hit_test(self, sx: int, sy: int, threshold: float = 8.0):
         """Dado um ponto de tela (sx, sy), retorna o Objeto mais próximo ou None.
         Procura de trás para frente (último desenhado = mais no topo)."""

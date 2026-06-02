@@ -11,13 +11,16 @@ class DescritorOBJ:
     Classe para ler/escrever arquivos no formato Wavefront .obj.
 
     Extensão para superfícies:
-        surf bezier <gpoints> i1 i2 ... i16
-        surf bspline <gpoints> i1 i2 ... i16
+        surf bezier <gpoints> i1 i2 ... iN2
+        surf bspline <gpoints> i1 i2 ... iN2
 
-    Cada linha 'surf' define um retalho 4x4 referenciando 16 vértices
-    (por índice 1-based, igual a 'f'). Todos os retalhos de um mesmo
-    objeto 'o' com o mesmo tipo/gpoints são agrupados em uma única
-    SBezier3D (ou SBSpline3D).
+    Suporta matrizes de controle de 4x4 (16 índices) até 20x20 (400 índices).
+    Para matrizes maiores que 4x4, o SGI subdivide automaticamente em
+    retalhos 4x4 usando janela deslizante.
+
+    Cada linha 'surf' referencia N2 vértices (por índice 1-based, igual a 'f').
+    Todos os retalhos de um mesmo objeto 'o' com o mesmo tipo/gpoints são
+    agrupados em uma única SBezier3D (ou SBSpline3D).
     """
 
     @staticmethod
@@ -113,22 +116,47 @@ class DescritorOBJ:
                 pontos.append(Ponto3D(*valores))
 
             elif tipo == "surf":
-                # surf <tipo> <gpoints> i1 i2 ... i16
-                if len(partes) < 19:   # 3 campos (surf tipo gp) + 16 índices = 19 total
+                # surf <tipo> <gpoints> i1 i2 ... iN2
+                # Mínimo 19 partes (3 + 16 índices para 4x4)
+                if len(partes) < 19:
                     continue
                 if objeto is None:
                     _novo_objeto("Superficie")
                 tipo_surf = partes[1]          # "bezier" ou "bspline"
                 gp = int(partes[2])
-                indices = [int(s.split('/')[0]) for s in partes[3:19]]
-                pts_flat = [pontos[i - 1] for i in indices]
-                # Constrói a matriz 4x4
-                retalho = [pts_flat[r * 4:(r + 1) * 4] for r in range(4)]
+                all_indices = [int(s.split('/')[0]) for s in partes[3:]]
+                n_indices = len(all_indices)
 
-                key = tipo_surf
-                if key not in _surf_pendentes:
-                    _surf_pendentes[key] = {"gpoints": gp, "retalhos": []}
-                _surf_pendentes[key]["retalhos"].append(retalho)
+                # Detecta dimensão da matriz: N2 índices -> NxN
+                import math
+                n = int(round(math.sqrt(n_indices)))
+                if n * n != n_indices or n < 4 or n > 20:
+                    # Fallback: tenta usar apenas os primeiros 16 (4x4)
+                    if n_indices >= 16:
+                        n = 4
+                        all_indices = all_indices[:16]
+                    else:
+                        continue
+
+                pts_flat = [pontos[i - 1] for i in all_indices]
+
+                # Constrói a matriz NxN
+                matriz = [pts_flat[r * n:(r + 1) * n] for r in range(n)]
+
+                # Subdivide em retalhos 4x4 com janela deslizante
+                for ri in range(n - 3):
+                    for rj in range(n - 3):
+                        retalho = []
+                        for di in range(4):
+                            linha_ret = []
+                            for dj in range(4):
+                                linha_ret.append(matriz[ri + di][rj + dj])
+                            retalho.append(linha_ret)
+
+                        key = tipo_surf
+                        if key not in _surf_pendentes:
+                            _surf_pendentes[key] = {"gpoints": gp, "retalhos": []}
+                        _surf_pendentes[key]["retalhos"].append(retalho)
 
             elif tipo in ("l", "f", "p"):
                 if objeto is None:

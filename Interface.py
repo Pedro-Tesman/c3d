@@ -323,44 +323,46 @@ class CreationWindow(tk.Toplevel):
         self.destroy()
 
 class SuperficieWindow(tk.Toplevel):
-    """Janela de criação de superfícies cúbicas de Bézier ou B-Spline por retalhos.
+    """Janela de criação de superfícies cúbicas de Bézier ou B-Spline.
 
-    Cada retalho é uma matriz 4×4 de Ponto3D inserida no formato:
-        (x,y,z),(x,y,z),(x,y,z),(x,y,z);  ← linha 0
-        (x,y,z),(x,y,z),(x,y,z),(x,y,z);  ← linha 1
-        (x,y,z),(x,y,z),(x,y,z),(x,y,z);  ← linha 2
-        (x,y,z),(x,y,z),(x,y,z),(x,y,z)   ← linha 3
-    (separadas por ';', 4 pontos por linha, 16 no total)
+    Suporta dois modos de entrada:
+      - Matriz NxN (4 <= N <= 20): o usuário insere uma única grade de pontos
+        de controle e o SGI subdivide automaticamente em retalhos 4x4.
+      - Retalhos manuais 4x4: o modo clássico, um retalho por vez.
+
+    Formato de entrada (ambos os modos):
+        (x,y,z),(x,y,z),...;(x,y,z),...;...
+        Linhas separadas por ';', pontos por '(x,y,z)'.
     """
 
     def __init__(self, root, e, add_cb):
         super().__init__(root)
         self.title("Nova Superfície")
-        self.geometry("560x700")
+        self.geometry("620x780")
         self.resizable(True, True)
 
         self.e = e
         self.add_cb = add_cb
-        self._retalho_vars: list[tk.StringVar] = []   # StringVar de cada retalho
+        self._retalho_vars: list[tk.StringVar] = []   # StringVar de cada retalho manual
 
         main = ttk.Frame(self, padding=12)
         main.pack(fill=tk.BOTH, expand=True)
 
-        # ── Nome ─────────────────────────────────────────────────────────────
+        # -- Nome -------------------------------------------------------------
         nome_f = ttk.Frame(main)
         nome_f.pack(fill=tk.X, pady=(0, 6))
         ttk.Label(nome_f, text="Nome:").pack(side=tk.LEFT, padx=(0, 4))
         self.var_nome = tk.StringVar(value=self._name_obj())
         ttk.Entry(nome_f, textvariable=self.var_nome, width=30).pack(side=tk.LEFT)
 
-        # ── Tipo ─────────────────────────────────────────────────────────────
+        # -- Tipo -------------------------------------------------------------
         tipo_f = ttk.LabelFrame(main, text="Tipo de Superfície")
         tipo_f.pack(fill=tk.X, pady=(0, 6))
-        self.var_tipo = tk.StringVar(value="Bezier")
+        self.var_tipo = tk.StringVar(value="BSpline")
         ttk.Radiobutton(tipo_f, text="Bézier",  variable=self.var_tipo, value="Bezier").pack(side=tk.LEFT, padx=10, pady=4)
         ttk.Radiobutton(tipo_f, text="B-Spline", variable=self.var_tipo, value="BSpline").pack(side=tk.LEFT, padx=10, pady=4)
 
-        # ── Gpoints e Cor ────────────────────────────────────────────────────
+        # -- Gpoints e Cor ----------------------------------------------------
         cfg_f = ttk.Frame(main)
         cfg_f.pack(fill=tk.X, pady=(0, 6))
 
@@ -381,20 +383,74 @@ class SuperficieWindow(tk.Toplevel):
         ttk.Checkbutton(cfg_f, text="Transparente", variable=self.var_transp,
                         command=self._on_transp).pack(side=tk.LEFT, padx=6)
 
-        # ── Área de retalhos ─────────────────────────────────────────────────
-        retalhos_lf = ttk.LabelFrame(main, text="Retalhos (matriz 4×4 de pontos de controle)")
-        retalhos_lf.pack(fill=tk.BOTH, expand=True, pady=(0, 6))
+        # -- Seletor de modo de entrada ----------------------------------------
+        modo_f = ttk.LabelFrame(main, text="Modo de Entrada")
+        modo_f.pack(fill=tk.X, pady=(0, 6))
+        self.var_modo = tk.StringVar(value="nxn")
+        ttk.Radiobutton(modo_f, text="Matriz NxN (subdivisão automática)",
+                        variable=self.var_modo, value="nxn",
+                        command=self._on_modo_change).pack(side=tk.LEFT, padx=10, pady=4)
+        ttk.Radiobutton(modo_f, text="Retalhos manuais 4x4",
+                        variable=self.var_modo, value="manual",
+                        command=self._on_modo_change).pack(side=tk.LEFT, padx=10, pady=4)
 
-        hint = ("Formato por retalho: 4 linhas separadas por  ';'\n"
-                "Cada linha: (x,y,z),(x,y,z),(x,y,z),(x,y,z)\n"
-                "Exemplo linha:  (0,0,0),(1,0,0),(2,0,0),(3,0,0)")
-        ttk.Label(retalhos_lf, text=hint, font=("Courier", 8),
+        # -- Container que alterna entre os dois modos -------------------------
+        self._mode_container = ttk.Frame(main)
+        self._mode_container.pack(fill=tk.BOTH, expand=True, pady=(0, 6))
+
+        # --- MODO NxN --------------------------------------------------------
+        self._nxn_frame = ttk.LabelFrame(self._mode_container,
+                                          text="Matriz NxN de pontos de controle (4 <= N <= 20)")
+        hint_nxn = ("Formato: N linhas de N pontos separadas por ';'\n"
+                     "Cada ponto: (x,y,z)   Ex: (0,0,0),(1,0,0),(2,0,0),(3,0,0),(4,0,0)\n"
+                     "O SGI subdivide automaticamente em retalhos 4x4 com janela deslizante.")
+        ttk.Label(self._nxn_frame, text=hint_nxn, font=("Courier", 8),
+                  foreground=FG_DIM).pack(anchor=tk.W, padx=6, pady=(4, 2))
+
+        self.var_nxn_text = tk.StringVar()
+        # Área de texto grande para a matriz NxN
+        txt_frame = ttk.Frame(self._nxn_frame)
+        txt_frame.pack(fill=tk.BOTH, expand=True, padx=6, pady=4)
+        self._nxn_text = tk.Text(txt_frame, height=12, width=70, font=("Courier", 9),
+                                  wrap=tk.NONE, bg=BG_PANEL, fg=FG_BASE)
+        nxn_scroll_y = ttk.Scrollbar(txt_frame, orient="vertical", command=self._nxn_text.yview)
+        nxn_scroll_x = ttk.Scrollbar(txt_frame, orient="horizontal", command=self._nxn_text.xview)
+        self._nxn_text.configure(yscrollcommand=nxn_scroll_y.set,
+                                  xscrollcommand=nxn_scroll_x.set)
+        self._nxn_text.grid(row=0, column=0, sticky="nsew")
+        nxn_scroll_y.grid(row=0, column=1, sticky="ns")
+        nxn_scroll_x.grid(row=1, column=0, sticky="ew")
+        txt_frame.rowconfigure(0, weight=1)
+        txt_frame.columnconfigure(0, weight=1)
+
+        # Exemplo padrão 5x5
+        exemplo_5x5 = (
+            "(0,0,0),(1,0,0),(2,0,0),(3,0,0),(4,0,0);\n"
+            "(0,1,0),(1,1,1),(2,1,1),(3,1,1),(4,1,0);\n"
+            "(0,2,0),(1,2,1),(2,2,2),(3,2,1),(4,2,0);\n"
+            "(0,3,0),(1,3,1),(2,3,1),(3,3,1),(4,3,0);\n"
+            "(0,4,0),(1,4,0),(2,4,0),(3,4,0),(4,4,0)"
+        )
+        self._nxn_text.insert("1.0", exemplo_5x5)
+
+        info_lbl_f = ttk.Frame(self._nxn_frame)
+        info_lbl_f.pack(fill=tk.X, padx=6, pady=(0, 4))
+        self._nxn_info = ttk.Label(info_lbl_f, text="", font=("Arial", 9), foreground=FG_ACCENT)
+        self._nxn_info.pack(side=tk.LEFT)
+
+        # --- MODO RETALHOS MANUAIS -------------------------------------------
+        self._manual_frame = ttk.LabelFrame(self._mode_container,
+                                             text="Retalhos (matriz 4x4 de pontos de controle)")
+        hint_manual = ("Formato por retalho: 4 linhas separadas por  ';'\n"
+                       "Cada linha: (x,y,z),(x,y,z),(x,y,z),(x,y,z)\n"
+                       "Exemplo linha:  (0,0,0),(1,0,0),(2,0,0),(3,0,0)")
+        ttk.Label(self._manual_frame, text=hint_manual, font=("Courier", 8),
                   foreground=FG_DIM).pack(anchor=tk.W, padx=6, pady=(4, 2))
 
         # Canvas scrollável para os retalhos
-        self._ret_canvas = tk.Canvas(retalhos_lf, highlightthickness=0,
-                                     bg=BG_PANEL, height=340)
-        _scroll = ttk.Scrollbar(retalhos_lf, orient="vertical",
+        self._ret_canvas = tk.Canvas(self._manual_frame, highlightthickness=0,
+                                     bg=BG_PANEL, height=280)
+        _scroll = ttk.Scrollbar(self._manual_frame, orient="vertical",
                                 command=self._ret_canvas.yview)
         self._ret_inner = ttk.Frame(self._ret_canvas)
         self._ret_inner.bind(
@@ -410,24 +466,36 @@ class SuperficieWindow(tk.Toplevel):
         self._ret_canvas.bind("<Button-5>", lambda e: self._ret_canvas.yview_scroll(1, "units"))
 
         # Botões de retalho
-        btn_f = ttk.Frame(main)
-        btn_f.pack(fill=tk.X, pady=(0, 4))
-        ttk.Button(btn_f, text="+ Adicionar retalho",
+        btn_manual_f = ttk.Frame(self._manual_frame)
+        btn_manual_f.pack(fill=tk.X, padx=6, pady=4)
+        ttk.Button(btn_manual_f, text="+ Adicionar retalho",
                    command=self._add_retalho).pack(side=tk.LEFT, padx=(0, 6))
-        ttk.Button(btn_f, text="− Remover último",
+        ttk.Button(btn_manual_f, text="− Remover último",
                    command=self._remove_last_retalho).pack(side=tk.LEFT)
 
-        # ── Botões finais ─────────────────────────────────────────────────────
+        # -- Botões finais -----------------------------------------------------
         final_f = ttk.Frame(main)
         final_f.pack(fill=tk.X)
         ttk.Button(final_f, text="Cancelar", command=self.destroy).pack(side=tk.LEFT)
         ttk.Button(final_f, text="Criar Superfície", style="Accent.TButton",
                    command=self._criar).pack(side=tk.RIGHT)
 
-        # Adiciona 1 retalho inicial de exemplo
-        self._add_retalho(exemplo=True)
+        # Mostra o modo inicial (NxN)
+        self._on_modo_change()
 
-    # ── helpers de cor ───────────────────────────────────────────────────────
+    # -- troca de modo ---------------------------------------------------------
+    def _on_modo_change(self):
+        modo = self.var_modo.get()
+        if modo == "nxn":
+            self._manual_frame.pack_forget()
+            self._nxn_frame.pack(in_=self._mode_container, fill=tk.BOTH, expand=True)
+        else:
+            self._nxn_frame.pack_forget()
+            self._manual_frame.pack(in_=self._mode_container, fill=tk.BOTH, expand=True)
+            if not self._retalho_vars:
+                self._add_retalho(exemplo=True)
+
+    # -- helpers de cor -------------------------------------------------------
     def _escolher_cor(self):
         cor = colorchooser.askcolor(title="Cor do Contorno")[1]
         if cor:
@@ -446,7 +514,7 @@ class SuperficieWindow(tk.Toplevel):
         else:
             self.btn_enc.config(state=tk.NORMAL)
 
-    # ── gestão de retalhos ───────────────────────────────────────────────────
+    # -- gestão de retalhos manuais -------------------------------------------
     def _add_retalho(self, exemplo=False):
         idx = len(self._retalho_vars) + 1
         var = tk.StringVar()
@@ -479,7 +547,7 @@ class SuperficieWindow(tk.Toplevel):
         if children:
             children[-1].destroy()
 
-    # ── parsing ──────────────────────────────────────────────────────────────
+    # -- parsing --------------------------------------------------------------
     @staticmethod
     def _parse_retalho(texto: str):
         """
@@ -506,7 +574,84 @@ class SuperficieWindow(tk.Toplevel):
             retalho.append(fila)
         return retalho
 
-    # ── criação final ────────────────────────────────────────────────────────
+    @staticmethod
+    def _parse_matriz_nxn(texto: str):
+        """
+        Parseia uma matriz NxN (4 <= N <= 20) de pontos de controle.
+
+        Formato:
+            (x,y,z),(x,y,z),...;(x,y,z),...;...
+            Linhas separadas por ';', cada linha com N pontos.
+
+        Returns:
+            Lista de N listas de N Ponto3D.
+        Raises:
+            ValueError se formato inválido ou dimensão fora de [4,20].
+        """
+        import re
+        linhas_raw = [l.strip() for l in texto.strip().split(';') if l.strip()]
+        n_rows = len(linhas_raw)
+
+        if n_rows < 4:
+            raise ValueError(f"Mínimo 4 linhas (obtido {n_rows})")
+        if n_rows > 20:
+            raise ValueError(f"Máximo 20 linhas (obtido {n_rows})")
+
+        matriz = []
+        n_cols = None
+        for li, linha in enumerate(linhas_raw):
+            grupos = re.findall(r'\(([^)]+)\)', linha)
+            if n_cols is None:
+                n_cols = len(grupos)
+                if n_cols < 4:
+                    raise ValueError(f"Mínimo 4 colunas (obtido {n_cols})")
+                if n_cols > 20:
+                    raise ValueError(f"Máximo 20 colunas (obtido {n_cols})")
+            elif len(grupos) != n_cols:
+                raise ValueError(
+                    f"Linha {li+1}: esperados {n_cols} pontos, obtidos {len(grupos)}")
+
+            fila = []
+            for g in grupos:
+                vals = [v.strip() for v in g.split(',')]
+                if len(vals) != 3:
+                    raise ValueError(f"Ponto ({g}) não tem 3 coordenadas")
+                fila.append(Ponto3D(float(vals[0]), float(vals[1]), float(vals[2])))
+            matriz.append(fila)
+
+        if n_rows != n_cols:
+            raise ValueError(f"Matriz deve ser quadrada: {n_rows} linhas x {n_cols} colunas")
+
+        return matriz
+
+    @staticmethod
+    def _subdividir_nxn(matriz, n):
+        """
+        Subdivide uma matriz NxN de Ponto3D em retalhos 4x4 usando janela deslizante.
+
+        Para B-Spline cúbica, cada retalho precisa de 4x4 pontos de controle.
+        A janela avança de 1 em 1, gerando (N-3) x (N-3) retalhos.
+
+        Args:
+            matriz: Lista de N listas de N Ponto3D
+            n: Dimensão N da matriz
+
+        Returns:
+            Lista de retalhos, cada um sendo uma lista de 4 listas de 4 Ponto3D
+        """
+        retalhos = []
+        for i in range(n - 3):
+            for j in range(n - 3):
+                retalho = []
+                for di in range(4):
+                    linha = []
+                    for dj in range(4):
+                        linha.append(matriz[i + di][j + dj])
+                    retalho.append(linha)
+                retalhos.append(retalho)
+        return retalhos
+
+    # -- criação final --------------------------------------------------------
     def _name_obj(self):
         count = len(self.e.objetos) + 1
         while True:
@@ -519,22 +664,46 @@ class SuperficieWindow(tk.Toplevel):
                 return name
 
     def _criar(self):
-        if not self._retalho_vars:
-            messagebox.showerror("Erro", "Adicione pelo menos um retalho.")
-            return
+        modo = self.var_modo.get()
 
-        retalhos = []
-        for i, var in enumerate(self._retalho_vars):
-            texto = var.get().strip()
+        if modo == "nxn":
+            # -- Modo Matriz NxN ------------------------------------------
+            texto = self._nxn_text.get("1.0", tk.END).strip()
             if not texto:
-                messagebox.showerror("Erro", f"Retalho {i+1} está vazio.")
+                messagebox.showerror("Erro", "Insira a matriz de pontos de controle.")
                 return
             try:
-                retalho = self._parse_retalho(texto)
+                matriz = self._parse_matriz_nxn(texto)
             except ValueError as ex:
-                messagebox.showerror("Erro", f"Retalho {i+1}: {ex}")
+                messagebox.showerror("Erro", f"Matriz NxN: {ex}")
                 return
-            retalhos.append(retalho)
+
+            n = len(matriz)
+            retalhos = self._subdividir_nxn(matriz, n)
+            n_retalhos = len(retalhos)
+
+            self._nxn_info.config(
+                text=f"Matriz {n}x{n} -> {n_retalhos} retalho(s) 4x4  "
+                     f"[{n-3}x{n-3} grade]")
+
+        else:
+            # -- Modo Retalhos Manuais ------------------------------------
+            if not self._retalho_vars:
+                messagebox.showerror("Erro", "Adicione pelo menos um retalho.")
+                return
+
+            retalhos = []
+            for i, var in enumerate(self._retalho_vars):
+                texto = var.get().strip()
+                if not texto:
+                    messagebox.showerror("Erro", f"Retalho {i+1} está vazio.")
+                    return
+                try:
+                    retalho = self._parse_retalho(texto)
+                except ValueError as ex:
+                    messagebox.showerror("Erro", f"Retalho {i+1}: {ex}")
+                    return
+                retalhos.append(retalho)
 
         nome   = self.var_nome.get()
         tipo   = self.var_tipo.get()
@@ -544,6 +713,7 @@ class SuperficieWindow(tk.Toplevel):
 
         self.add_cb(nome, tipo, gp, retalhos, con, enc)
         self.destroy()
+
 
 
 class Transformacao(tk.Toplevel):
@@ -735,7 +905,7 @@ class Transformacao(tk.Toplevel):
                 self._rebuild_queue_display()
 
             ttk.Button(
-                row, text="×", width=2, command=_remove
+                row, text="x", width=2, command=_remove
             ).pack(side=tk.RIGHT, padx=4, pady=2)
 
     def _add_transform(self):
@@ -795,7 +965,7 @@ class NavigationPanel(ttk.Frame):
             command=_on_clip_change
         ).pack(anchor=tk.W, padx=8, pady=2)
  
-        # ── Projeção ──────────────────────────────────────────────────────────
+        # -- Projeção ----------------------------------------------------------
         proj_frame = ttk.LabelFrame(self, text="Projeção", style="Panel.TLabelframe")
         proj_frame.pack(side=tk.LEFT, padx=(4, 10), pady=4, anchor=tk.CENTER)
 
@@ -817,7 +987,7 @@ class NavigationPanel(ttk.Frame):
             command=_on_proj_change
         ).pack(anchor=tk.W, padx=8, pady=2)
 
-        # ── COP / Zoom (grande-angular ↔ teleobjetiva) ────────────────────────
+        # -- COP / Zoom (grande-angular ↔ teleobjetiva) ------------------------
         zoom_frame = ttk.LabelFrame(self, text="COP (cdv)", style="Panel.TLabelframe")
         zoom_frame.pack(side=tk.RIGHT, padx=10, anchor=tk.CENTER)
 

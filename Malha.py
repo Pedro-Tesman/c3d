@@ -141,14 +141,18 @@ class SBezier3D(Superficie3D):
 
 class SBSpline3D(Superficie3D):
     """
-    Superfície B-Spline cúbica uniforme 3D com Forward Differences.
+    Superfície B-Spline cúbica uniforme 3D com Forward Differences 2D.
     
     A superfície é definida por retalhos de 4x4 pontos de controle.
     Cada retalho é uma matriz 4x4 de Ponto3D.
+    
+    O algoritmo de Forward Differences bidimensional (FD2D) gera a malha
+    de pontos da superfície usando apenas somas após a inicialização,
+    conforme Foley & van Dam (corrigido pelo professor).
     """
     
     # Matriz de geometria da B-Spline uniforme cúbica
-    # Q(u,v) = [u³ u² u 1] * M * [Pij] * Mᵀ * [v³ v² v 1]ᵀ
+    # S(s,t) = [s³ s² s 1] * (1/6)M * G * M^T(1/6) * [t³ t² t 1]^T
     MATRIZ = [
         [-1,  3, -3,  1],
         [ 3, -6,  3,  0],
@@ -163,217 +167,200 @@ class SBSpline3D(Superficie3D):
         
         Args:
             *retalhos: Cada retalho é uma lista de 4 listas de 4 Ponto3D
-            gpoints: Resolução (número de divisões em u e v)
+            gpoints: Resolução (número de divisões em s e t)
             contorno: Cor da borda
             enchimento: Cor do preenchimento
         """
         super().__init__(*retalhos, gpoints=gpoints, 
                         contorno=contorno, enchimento=enchimento)
-        
-        # Cache para pré-calcular coeficientes
-        self._cache_coeficientes = {}
     
     # =========================================================================
-    # 1. CÁLCULO DOS COEFICIENTES DO RETALHO
+    # 1. CÁLCULO DOS COEFICIENTES DO RETALHO  C = M * G * M^T * fator²
     # =========================================================================
     
-    def _calcular_coeficientes_retalho(self, retalho: List[List[Ponto3D]]) -> Tuple:
+    def _calcular_coeficientes_retalho(self, retalho: List[List[Ponto3D]]) -> List[List[Ponto3D]]:
         """
         Calcula os coeficientes do polinômio bicúbico para um retalho.
         
-        Para B-Spline bicúbica:
-        S(u,v) = [u³ u² u 1] * A * [v³ v² v 1]ᵀ
+        S(s,t) = [s³ s² s 1] * C * [t³ t² t 1]^T
         
-        Onde A = M * P * Mᵀ (matriz 4x4 de coeficientes)
+        Onde C = (1/6)M * G * (1/6)M^T  (fator 1/6 aplicado em cada lado)
         
         Returns:
-            Matriz A (4x4) de Ponto3D (cada elemento é um vetor 3D)
+            Matriz C (4x4) de Ponto3D (cada elemento é um vetor 3D)
         """
-        # Calcula P * Mᵀ (multiplicação da direita)
-        PM = [[Ponto3D(0,0,0) for _ in range(4)] for _ in range(4)]
+        # Calcula G * M^T (multiplicação da direita)
+        # GM[i][k] = sum_l( G[i][l] * M^T[l][k] ) = sum_l( G[i][l] * M[k][l] )
+        GM = [[Ponto3D(0,0,0) for _ in range(4)] for _ in range(4)]
         
         for i in range(4):
             for k in range(4):
                 for l in range(4):
-                    PM[i][k] = PM[i][k] + (retalho[i][l] * self.MATRIZ[k][l])
+                    GM[i][k] = GM[i][k] + (retalho[i][l] * self.MATRIZ[k][l])
         
-        # Calcula A = M * PM
-        A = [[Ponto3D(0,0,0) for _ in range(4)] for _ in range(4)]
+        # Calcula C = M * GM
+        # C[m][k] = sum_i( M[m][i] * GM[i][k] )
+        C = [[Ponto3D(0,0,0) for _ in range(4)] for _ in range(4)]
         
         for m in range(4):
             for k in range(4):
                 for i in range(4):
-                    A[m][k] = A[m][k] + (PM[i][k] * self.MATRIZ[m][i])
+                    C[m][k] = C[m][k] + (GM[i][k] * self.MATRIZ[m][i])
         
         # Aplica fator 1/36 (1/6 * 1/6)
         fator = self.FATOR * self.FATOR
         for m in range(4):
             for k in range(4):
-                A[m][k] = A[m][k] * fator
+                C[m][k] = C[m][k] * fator
         
-        return A
+        return C
     
     # =========================================================================
-    # 2. PONTO NA SUPERFÍCIE (MÉTODO DIRETO)
+    # 2. PONTO NA SUPERFÍCIE (MÉTODO DIRETO - para verificação)
     # =========================================================================
     
-    def ponto_na_superficie(self, u: float, v: float, retalho_idx: int = 0) -> Ponto3D:
+    def ponto_na_superficie(self, s: float, t: float, retalho_idx: int = 0) -> Ponto3D:
         """
         Calcula ponto na superfície usando formulação matricial direta.
-        Útil para gerar pontos iniciais para Forward Differences.
+        S(s,t) = [s³ s² s 1] * C * [t³ t² t 1]^T
         """
         retalho = self.retalhos[retalho_idx]
-        A = self._calcular_coeficientes_retalho(retalho)
+        C = self._calcular_coeficientes_retalho(retalho)
         
-        # Vetor de potências de u: [u³, u², u, 1]
-        u3 = u * u * u
-        u2 = u * u
+        s2 = s * s;  s3 = s2 * s
+        t2 = t * t;  t3 = t2 * t
         
-        # Vetor de potências de v: [v³, v², v, 1]
-        v3 = v * v * v
-        v2 = v * v
+        svec = [s3, s2, s, 1]
+        tvec = [t3, t2, t, 1]
         
-        # Calcula S(u,v) = U * A * Vᵀ
         resultado = Ponto3D(0, 0, 0)
-        
         for i in range(4):
             for j in range(4):
-                # u_i * a_ij * v_j
-                u_coef = u3 if i == 0 else (u2 if i == 1 else (u if i == 2 else 1))
-                v_coef = v3 if j == 0 else (v2 if j == 1 else (v if j == 2 else 1))
-                
-                peso = u_coef * v_coef
-                resultado = resultado + (A[i][j] * peso)
+                resultado = resultado + (C[i][j] * (svec[i] * tvec[j]))
         
         return resultado
     
     # =========================================================================
-    # 3. FORWARD DIFFERENCES PARA SUPERFÍCIE
+    # 3. FORWARD DIFFERENCES 2D (ALGORITMO CORRETO — Foley & van Dam corrigido)
+    # =========================================================================
+    #
+    # A superfície é S(s,t) = [s³ s² s 1] * C * [t³ t² t 1]^T
+    #
+    # Para um s fixo, S(s,t) é um cúbico em t com 4 coeficientes:
+    #   a(s) = C[0][0]*s³ + C[1][0]*s² + C[2][0]*s + C[3][0]   (coef. de t³)
+    #   b(s) = C[0][1]*s³ + C[1][1]*s² + C[2][1]*s + C[3][1]   (coef. de t²)
+    #   c(s) = C[0][2]*s³ + C[1][2]*s² + C[2][2]*s + C[3][2]   (coef. de t)
+    #   d(s) = C[0][3]*s³ + C[1][3]*s² + C[2][3]*s + C[3][3]   (constante)
+    #
+    # Cada um desses coeficientes é um cúbico em s, portanto podemos usar
+    # FD na direção s para avançá-los. Para cada novo s, usamos FD na
+    # direção t para gerar todos os pontos daquela linha.
+    #
+    # Resultado: após a inicialização, TODA a malha é gerada apenas com somas.
     # =========================================================================
     
-    def _forward_differences_superficie(self, A: List[List[Ponto3D]], 
-                                        delta_u: float, delta_v: float) -> List[List[Ponto3D]]:
+    @staticmethod
+    def _init_fd_cubico(a, b, c, d, delta):
         """
-        Gera malha de pontos usando Forward Differences em 2D.
+        Inicializa as diferenças adiante para o cúbico f(t) = a*t³ + b*t² + c*t + d.
         
-        O método das diferenças adiante em 2D:
-        S(u+δu, v+δv) = S(u,v) + Δu + Δv + Δuv
+        Retorna (f, df, d²f, d³f) em t=0.
         
-        Onde:
-        Δu  = diferença em u
-        Δv  = diferença em v
-        Δuv = diferença mista
+        f(0)   = d
+        df(0)  = a*L³ + b*L² + c*L
+        d²f(0) = 6*a*L³ + 2*b*L²
+        d³f    = 6*a*L³              (constante)
         """
-        # Número de pontos
-        nu = int(1.0 / delta_u) + 1
-        nv = int(1.0 / delta_v) + 1
+        d2 = delta * delta
+        d3 = d2 * delta
         
-        # Matriz de pontos resultante
-        pontos = [[None for _ in range(nv)] for _ in range(nu)]
+        f      = d
+        df     = a * d3 + b * d2 + c * delta
+        d2f    = a * (6.0 * d3) + b * (2.0 * d2)
+        d3f    = a * (6.0 * d3)
         
-        # =====================================================================
-        # 1. CALCULA PONTO INICIAL S(0,0)
-        # =====================================================================
-        pontos[0][0] = self._ponto_polinomio(A, 0, 0)
+        return f, df, d2f, d3f
+    
+    def _forward_differences_superficie(self, C: List[List[Ponto3D]],
+                                        delta_s: float, delta_t: float) -> List[List[Ponto3D]]:
+        """
+        Gera malha de pontos usando Forward Differences 2D verdadeiro.
         
-        # =====================================================================
-        # 2. CALCULA PRIMEIRA LINHA (u=0, v variável)
-        # =====================================================================
-        # Para linha u=0, usamos diferenças em v
-        # S(0, v+δv) = S(0,v) + Δv(0,v)
+        Algoritmo (conforme Foley & van Dam, corrigido pelo professor):
         
-        # Coeficientes para v em u=0
-        C0 = self._calcular_coeficientes_linha_u0(A)
+        1. Para cada coluna j de C (j=0..3), o coeficiente j da curva em t
+           é um cúbico em s:
+             coef_j(s) = C[0][j]*s³ + C[1][j]*s² + C[2][j]*s + C[3][j]
+           Inicializamos FD em s para cada um desses 4 cúbicos.
         
-        # Calcula pontos da primeira linha usando forward differences
-        pontos[0] = self._forward_differences_linha_v(C0, delta_v, nv)
+        2. Para cada passo em s:
+           a) Os 4 coeficientes atuais (a,b,c,d) definem a curva em t
+           b) Usamos FD em t para gerar n_t+1 pontos (uma linha da malha)
+           c) Avançamos os 4 coeficientes usando seus FDs em s (apenas somas)
         
-        # =====================================================================
-        # 3. CALCULA DEMAIS LINHAS USANDO DIFERENÇAS EM u
-        # =====================================================================
-        for i in range(1, nu):
-            u = i * delta_u
+        Args:
+            C: Matriz 4x4 de coeficientes (Ponto3D)
+            delta_s: Passo em s (= 1/resolução)
+            delta_t: Passo em t (= 1/resolução)
+        
+        Returns:
+            Matriz (n_s+1) x (n_t+1) de Ponto3D
+        """
+        n_s = int(round(1.0 / delta_s))
+        n_t = int(round(1.0 / delta_t))
+        
+        # ==================================================================
+        # Passo 1: Inicializar FD em s para cada um dos 4 coeficientes da
+        #          curva em t.
+        #
+        # coef_j(s) = C[0][j]*s³ + C[1][j]*s² + C[2][j]*s + C[3][j]
+        #
+        # Para cada j, guardamos (val, d, d², d³) onde val = coef_j(0) = C[3][j]
+        # ==================================================================
+        
+        # fd_coefs[j] = [val_j, d_val_j, d2_val_j, d3_val_j]  (4 Ponto3D cada)
+        fd_coefs = []
+        for j in range(4):
+            a_j = C[0][j]   # coef de s³
+            b_j = C[1][j]   # coef de s²
+            c_j = C[2][j]   # coef de s
+            d_j = C[3][j]   # constante
             
-            # Coeficientes para esta linha
-            C = self._calcular_coeficientes_linha_u(A, u)
+            f, df, d2f, d3f = self._init_fd_cubico(a_j, b_j, c_j, d_j, delta_s)
+            fd_coefs.append([f, df, d2f, d3f])
+        
+        # ==================================================================
+        # Passo 2: Para cada valor de s, gerar linha de pontos via FD em t
+        # ==================================================================
+        pontos = []
+        
+        for i_s in range(n_s + 1):
+            # Coeficientes atuais da curva em t para este s:
+            # S(s_atual, t) = a*t³ + b*t² + c*t + d
+            a_t = fd_coefs[0][0]   # coef de t³
+            b_t = fd_coefs[1][0]   # coef de t²
+            c_t = fd_coefs[2][0]   # coef de t
+            d_t = fd_coefs[3][0]   # constante
             
-            # Calcula pontos da linha usando forward differences em v
-            linha = self._forward_differences_linha_v(C, delta_v, nv)
+            # Gera n_t+1 pontos usando FD em t
+            f, df, d2f, d3f = self._init_fd_cubico(a_t, b_t, c_t, d_t, delta_t)
             
-            # Aplica correção usando diferença mista
-            for j in range(nv):
-                pontos[i][j] = linha[j]
-        
-        return pontos
-    
-    def _ponto_polinomio(self, A: List[List[Ponto3D]], u: float, v: float) -> Ponto3D:
-        """Calcula S(u,v) a partir da matriz A"""
-        u3 = u * u * u
-        u2 = u * u
-        v3 = v * v * v
-        v2 = v * v
-        
-        resultado = Ponto3D(0, 0, 0)
-        
-        for i in range(4):
-            u_coef = u3 if i == 0 else (u2 if i == 1 else (u if i == 2 else 1))
-            for j in range(4):
-                v_coef = v3 if j == 0 else (v2 if j == 1 else (v if j == 2 else 1))
-                resultado = resultado + (A[i][j] * (u_coef * v_coef))
-        
-        return resultado
-    
-    def _calcular_coeficientes_linha_u0(self, A: List[List[Ponto3D]]) -> Tuple:
-        """
-        Calcula coeficientes para S(0,v) = C0 + C1*v + C2*v² + C3*v³
-        """
-        C0 = A[3][3]  # u=0, v=0
-        C1 = A[3][2] * 3 + A[3][3]  # coeficiente linear
-        C2 = A[3][1] * 3 + A[3][2] * 2  # coeficiente quadrático
-        C3 = A[3][0]  # coeficiente cúbico
-        
-        return (C0, C1, C2, C3)
-    
-    def _calcular_coeficientes_linha_u(self, A: List[List[Ponto3D]], u: float) -> Tuple:
-        """
-        Calcula coeficientes para S(u,v) = C0 + C1*v + C2*v² + C3*v³
-        """
-        u2 = u * u
-        u3 = u2 * u
-        
-        # S(u,v) = [u³ u² u 1] * A * [v³ v² v 1]ᵀ
-        # = (a0 + a1*u + a2*u² + a3*u³) * v³ + ...
-        
-        C3 = A[0][0]*u3 + A[1][0]*u2 + A[2][0]*u + A[3][0]  # coeficiente v³
-        C2 = A[0][1]*u3 + A[1][1]*u2 + A[2][1]*u + A[3][1]  # coeficiente v²
-        C1 = A[0][2]*u3 + A[1][2]*u2 + A[2][2]*u + A[3][2]  # coeficiente v
-        C0 = A[0][3]*u3 + A[1][3]*u2 + A[2][3]*u + A[3][3]  # termo constante
-        
-        return (C0, C1, C2, C3)
-    
-    def _forward_differences_linha_v(self, C: Tuple, delta_v: float, nv: int) -> List[Ponto3D]:
-        """
-        Gera pontos de uma linha usando forward differences em v.
-        
-        Para f(v) = C0 + C1*v + C2*v² + C3*v³
-        """
-        C0, C1, C2, C3 = C
-        
-        # Valores iniciais
-        f = C0  # f(0)
-        
-        # Primeiras diferenças
-        delta_f = C3*(delta_v**3) + C2*(delta_v**2) + C1*delta_v
-        delta2_f = 6*C3*(delta_v**3) + 2*C2*(delta_v**2)
-        delta3_f = 6*C3*(delta_v**3)
-        
-        pontos = [f]
-        
-        for _ in range(1, nv):
-            f = f + delta_f
-            delta_f = delta_f + delta2_f
-            delta2_f = delta2_f + delta3_f
-            pontos.append(f)
+            linha = [f]
+            for _ in range(n_t):
+                f    = f + df
+                df   = df + d2f
+                d2f  = d2f + d3f
+                linha.append(f)
+            
+            pontos.append(linha)
+            
+            # Avança os 4 coeficientes em s usando FD (apenas somas!)
+            if i_s < n_s:
+                for j in range(4):
+                    fd_coefs[j][0] = fd_coefs[j][0] + fd_coefs[j][1]   # val += d
+                    fd_coefs[j][1] = fd_coefs[j][1] + fd_coefs[j][2]   # d += d2
+                    fd_coefs[j][2] = fd_coefs[j][2] + fd_coefs[j][3]   # d2 += d3
+                    # d3 permanece constante
         
         return pontos
     
@@ -385,7 +372,7 @@ class SBSpline3D(Superficie3D):
     def formas(self) -> List[Polígono3D]:
         """
         Gera polígonos (triângulos/quadriláteros) para todos os retalhos
-        usando Forward Differences para eficiência.
+        usando Forward Differences 2D para eficiência.
         """
         if not self.retalhos:
             return []
@@ -396,11 +383,11 @@ class SBSpline3D(Superficie3D):
         delta = 1.0 / res
         
         for retalho_idx, retalho in enumerate(self.retalhos):
-            # Calcula matriz de coeficientes A para este retalho
-            A = self._calcular_coeficientes_retalho(retalho)
+            # Calcula matriz de coeficientes C para este retalho
+            C = self._calcular_coeficientes_retalho(retalho)
             
-            # Gera malha de pontos usando Forward Differences
-            pontos_matriz = self._forward_differences_superficie(A, delta, delta)
+            # Gera malha de pontos usando Forward Differences 2D
+            pontos_matriz = self._forward_differences_superficie(C, delta, delta)
             
             # Converte para polígonos
             for i in range(res):
@@ -426,48 +413,5 @@ class SBSpline3D(Superficie3D):
                                           enchimento=None)
                         poligonos.append(tri1)
                         poligonos.append(tri2)
-        
-        return poligonos
-    
-    # =========================================================================
-    # 5. MÉTODO PARA MÚLTIPLOS RETALHOS (CONTINUIDADE G0)
-    # =========================================================================
-    
-    @property
-    def formas_com_continuidade(self) -> List[Polígono3D]:
-        """
-        Gera polígonos para todos os retalhos, garantindo continuidade G0
-        (bordas compartilhadas entre retalhos adjacentes).
-        """
-        if not self.retalhos:
-            return []
-        
-        poligonos = []
-        res = self.gpoints
-        delta = 1.0 / res
-        
-        for retalho_idx, retalho in enumerate(self.retalhos):
-            A = self._calcular_coeficientes_retalho(retalho)
-            
-            # Gera pontos do retalho
-            pontos_matriz = self._forward_differences_superficie(A, delta, delta)
-            
-            # Para o primeiro retalho, usa todos os pontos
-            # Para retalhos subsequentes, ignora a primeira linha/coluna
-            # para evitar duplicação de vértices na borda (G0)
-            start_i = 0 if retalho_idx % 2 == 0 else 1
-            start_j = 0
-            
-            for i in range(start_i, res):
-                for j in range(start_j, res):
-                    p00 = pontos_matriz[i][j]
-                    p01 = pontos_matriz[i][j+1]
-                    p11 = pontos_matriz[i+1][j+1]
-                    p10 = pontos_matriz[i+1][j]
-                    
-                    poligono = Polígono3D(p00, p01, p11, p10,
-                                          contorno=self.contorno,
-                                          enchimento=self.enchimento)
-                    poligonos.append(poligono)
         
         return poligonos

@@ -106,7 +106,7 @@ def derivada_v(self, u: float, v: float) -> Ponto3D:
 
 def normal(self, u: float, v: float) -> Ponto3D:
     """
-    Vetor normal à superfície = ∂S/∂u × ∂S/∂v
+    Vetor normal à superfície = ∂S/∂u x ∂S/∂v
     """
     du = self.derivada_u(u, v)
     dv = self.derivada_v(u, v)

@@ -186,7 +186,7 @@ class Bezier2D(Curva2D):
             for j in range(super().gpoints + 1):
                 t = j / super().gpoints
                 
-                # Fórmula de Bézier cúbica: (1-t)³P0 + 3(1-t)²tP1 + 3(1-t)t²P2 + t³P3
+                # Fórmula de Bézier cúbica: (1-t)3P0 + 3(1-t)2tP1 + 3(1-t)t2P2 + t3P3
                 x = (1-t)**3 * p0.x + 3*(1-t)**2*t * p1.x + 3*(1-t)*t**2 * p2.x + t**3 * p3.x
                 y = (1-t)**3 * p0.y + 3*(1-t)**2*t * p1.y + 3*(1-t)*t**2 * p2.y + t**3 * p3.y
                 
@@ -227,7 +227,7 @@ class BSpline2D(Curva2D):
         super().__init__(*pontos, contorno=contorno, gpoints=gpoints, subdivs=subdivs, grossura_linha=grossura_linha)
         
     # Matriz de geometria da B-Spline uniforme cúbica
-    # Para B-Spline: Q(t) = [t³ t² t 1] * M_bspline * [Pi Pi+1 Pi+2 Pi+3]ᵀ
+    # Para B-Spline: Q(t) = [t3 t2 t 1] * M_bspline * [Pi Pi+1 Pi+2 Pi+3]^T
     # Onde M_bspline = 1/6 * [ -1  3 -3  1 ]
     #                           [  3 -6  3  0 ]
     #                           [ -3  0  3  0 ]
@@ -244,7 +244,7 @@ class BSpline2D(Curva2D):
         """
         Calcula os coeficientes A, B, C, D para o segmento 'segmento'.
         
-        Para B-Spline: Q(t) = A*t³ + B*t² + C*t + D
+        Para B-Spline: Q(t) = A*t3 + B*t2 + C*t + D
         Onde t ∈ [0,1]
         
         Args:
@@ -263,7 +263,7 @@ class BSpline2D(Curva2D):
         C = Ponto2D(0, 0)
         D = Ponto2D(0, 0)
         
-        # Calcula coeficientes: [A B C D]ᵀ = (1/6) * M * [P0 P1 P2 P3]ᵀ
+        # Calcula coeficientes: [A B C D]^T = (1/6) * M * [P0 P1 P2 P3]^T
         for j in range(4):  # Para cada linha da matriz M
             # Cada coeficiente é combinação linear dos pontos de controle
             A.x += self.MATRIZ[0][j] * P[j].x
@@ -292,14 +292,14 @@ class BSpline2D(Curva2D):
         Gera pontos da curva usando o método das diferenças adiante.
         
         O método das diferenças adiante é baseado na ideia de que:
-        f(t+δ) = f(t) + Δf(t)
-        Δf(t) = f(t+δ) - f(t)
+        f(t+L) = f(t) + df(t)
+        df(t) = f(t+L) - f(t)
         
-        Para um polinômio cúbico f(t) = A*t³ + B*t² + C*t + D:
+        Para um polinômio cúbico f(t) = A*t3 + B*t2 + C*t + D:
         
-        Δf(t)   = 3Aδt² + (3Aδ² + 2Bδ)t + (Aδ³ + Bδ² + Cδ)
-        Δ²f(t)  = 6Aδ²t + (6Aδ³ + 2Bδ²)
-        Δ³f(t)  = 6Aδ³ (constante!)
+        df(t)   = 3ALt2 + (3AL2 + 2BL)t + (AL3 + BL2 + CL)
+        d2f(t)  = 6AL2t + (6AL3 + 2BL2)
+        d3f(t)  = 6AL3 (constante!)
         
         Args:
             A, B, C, D: Coeficientes do polinômio
@@ -312,19 +312,19 @@ class BSpline2D(Curva2D):
         f = D  # f(0) = D
         
         # Calcula as diferenças iniciais
-        # Δf(0) = Aδ³ + Bδ² + Cδ
+        # df(0) = AL3 + BL2 + CL
         delta_f = A * (delta**3) + B * (delta**2) + C * delta
         
-        # Δ²f(0) = 6Aδ³ + 2Bδ²
+        # d2f(0) = 6AL3 + 2BL2
         delta2_f = A * (6 * delta**3) + B * (2 * delta**2)
         
-        # Δ³f(0) = 6Aδ³ (constante!)
+        # d3f(0) = 6AL3 (constante!)
         delta3_f = A * (6 * delta**3)
         
         # Lista de pontos começa com f(0)
         pontos = [f]
         
-        # Gera pontos para t = δ, 2δ, 3δ, ..., 1
+        # Gera pontos para t = L, 2L, 3L, ..., 1
         t = delta
         while t <= 1.0 + delta/2:  # +delta/2 para evitar erros de ponto flutuante
             # Atualiza f usando forward differences
@@ -584,7 +584,7 @@ class Bezier3D(Curva3D):
             for j in range(super().gpoints + 1):
                 t = j / super().gpoints
 
-                # Fórmula de Bézier cúbica: (1-t)³P0 + 3(1-t)²tP1 + 3(1-t)t²P2 + t³P3
+                # Fórmula de Bézier cúbica: (1-t)3P0 + 3(1-t)2tP1 + 3(1-t)t2P2 + t3P3
                 x = (1-t)**3 * p0.x + 3*(1-t)**2*t * p1.x + 3*(1-t)*t**2 * p2.x + t**3 * p3.x
                 y = (1-t)**3 * p0.y + 3*(1-t)**2*t * p1.y + 3*(1-t)*t**2 * p2.y + t**3 * p3.y
                 z = (1-t)**3 * p0.z + 3*(1-t)**2*t * p1.z + 3*(1-t)*t**2 * p2.z + t**3 * p3.z
@@ -628,7 +628,7 @@ class BSpline3D(Curva3D):
         super().__init__(*pontos, contorno=contorno, gpoints=gpoints, grossura_linha=grossura_linha)
         
     # Matriz de geometria da B-Spline uniforme cúbica
-    # Para B-Spline: Q(t) = [t³ t² t 1] * M_bspline * [Pi Pi+1 Pi+2 Pi+3]ᵀ
+    # Para B-Spline: Q(t) = [t3 t2 t 1] * M_bspline * [Pi Pi+1 Pi+2 Pi+3]^T
     # Onde M_bspline = 1/6 * [ -1  3 -3  1 ]
     #                           [  3 -6  3  0 ]
     #                           [ -3  0  3  0 ]
@@ -645,7 +645,7 @@ class BSpline3D(Curva3D):
         """
         Calcula os coeficientes A, B, C, D para o segmento 'segmento'.
         
-        Para B-Spline: Q(t) = A*t³ + B*t² + C*t + D
+        Para B-Spline: Q(t) = A*t3 + B*t2 + C*t + D
         Onde t ∈ [0,1]
         
         Args:
@@ -664,7 +664,7 @@ class BSpline3D(Curva3D):
         C = Ponto3D(0, 0, 0)
         D = Ponto3D(0, 0, 0)
         
-        # Calcula coeficientes: [A B C D]ᵀ = (1/6) * M * [P0 P1 P2 P3]ᵀ
+        # Calcula coeficientes: [A B C D]^T = (1/6) * M * [P0 P1 P2 P3]^T
         for j in range(4):  # Para cada coluna da matriz M (j = índice do ponto)
             # Coeficiente A (linha 0 da matriz)
             A.x += self.MATRIZ[0][j] * P[j].x
@@ -699,19 +699,19 @@ class BSpline3D(Curva3D):
         f = D  # f(0) = D
         
         # Calcula as diferenças iniciais (tudo em 3D)
-        # Δf(0) = Aδ³ + Bδ² + Cδ
+        # df(0) = AL3 + BL2 + CL
         delta_f = A * (delta**3) + B * (delta**2) + C * delta
         
-        # Δ²f(0) = 6Aδ³ + 2Bδ²
+        # d2f(0) = 6AL3 + 2BL2
         delta2_f = A * (6 * delta**3) + B * (2 * delta**2)
         
-        # Δ³f(0) = 6Aδ³ (constante!)
+        # d3f(0) = 6AL3 (constante!)
         delta3_f = A * (6 * delta**3)
         
         # Lista de pontos começa com f(0)
         pontos = [f]
         
-        # Gera pontos para t = δ, 2δ, 3δ, ..., 1
+        # Gera pontos para t = L, 2L, 3L, ..., 1
         t = delta
         while t <= 1.0 + delta/2:  # +delta/2 para evitar erros de ponto flutuante
             # Atualiza f usando forward differences
@@ -812,20 +812,20 @@ def rot_eixo_arbitrario(ponto: 'Ponto3D', eixo_ponto: 'Ponto3D', eixo_dir: 'Pont
     """Rotaciona 'ponto' em torno de um eixo arbitrário por composição de transformações.
 
     Algoritmo (composição de rotações básicas):
-        1. T^-1   — Translada de forma que o ponto do eixo vá para a origem
-        2. Rz(-theta) — Rotaciona em torno de Z para trazer o eixo ao plano XZ
+        1. T^-1   - Translada de forma que o ponto do eixo vá para a origem
+        2. Rz(-theta) - Rotaciona em torno de Z para trazer o eixo ao plano XZ
                     onde theta = atan2(uy, ux)
-        3. Ry(-beta) — Rotaciona em torno de Y para alinhar o eixo com Z
-                    onde beta = atan2(d_xy, uz), d_xy = sqrt(ux²+uy²)
-        4. Rz(angulo)  — Aplica a rotação desejada em torno de Z
-        5. Ry(beta)  — Desfaz o passo 3
-        6. Rz(theta)  — Desfaz o passo 2
-        7. T      — Translada de volta
+        3. Ry(-beta) - Rotaciona em torno de Y para alinhar o eixo com Z
+                    onde beta = atan2(d_xy, uz), d_xy = sqrt(ux2+uy2)
+        4. Rz(angulo)  - Aplica a rotação desejada em torno de Z
+        5. Ry(beta)  - Desfaz o passo 3
+        6. Rz(theta)  - Desfaz o passo 2
+        7. T      - Translada de volta
     """
     a, b, c = eixo_dir.x, eixo_dir.y, eixo_dir.z
     mag = (a*a + b*b + c*c) ** 0.5
     if mag < 1e-10:
-        return ponto          # eixo degenerado — sem rotação
+        return ponto          # eixo degenerado - sem rotação
     a, b, c = a / mag, b / mag, c / mag
 
     # 1. Translada para a origem do eixo

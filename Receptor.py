@@ -98,7 +98,7 @@ class Receptor():
             return None  # atrás do plano próximo da câmera
 
         if self.__projection_mode == 'ortogonal':
-            # ── Projeção Paralela Ortogonal ─────────────────────────────────
+            # -- Projeção Paralela Ortogonal ---------------------------------
             # Ignora z: projeta X e Y diretamente (raios paralelos a Z)
             escala = self.tmt * self.cdv
             if escala < 1e-10:
@@ -106,7 +106,7 @@ class Receptor():
             x_ppc = p_cam.x / escala
             y_ppc = p_cam.y / escala
         else:
-            # ── Projeção Perspectiva (COP = posição da câmera) ──────────────
+            # -- Projeção Perspectiva (COP = posição da câmera) --------------
             # A área de projeção cresce proporcionalmente a z (divisão por z)
             largura, altura = self.viewAreaAtDimesion(z)
             half_w = largura / 2
