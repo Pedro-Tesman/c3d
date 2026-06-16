@@ -93,15 +93,5 @@ grande_spline = Malha([BSpline3D(
 
 
 obj = Objeto(quadrado_impossivel, Ponto3D(2,2,2), Ponto3D.zero(), Ponto3D.one(), label="Quadrado impossivel")
-obj1 = Objeto(quase_pentagono, Ponto3D.zero(), Ponto3D(0,math.pi/4,math.pi/4), Ponto3D.one(), label="Quase pentagono")
-obj2 = Objeto(triangulo_isoceles, Ponto3D.one()*7, Ponto3D(0,math.pi/4,0), Ponto3D(2,1,1), label="Triangulo isoceles")
-obj3 = Objeto(linha_transcedental, Ponto3D(-5,0,0), Ponto3D.zero(), Ponto3D.one(), label="Linha transcedental")
-obj4 = Objeto(ponto_final, Ponto3D(0,5,0), Ponto3D.zero(), Ponto3D.one(), label="Ponto final")
-obj5 = Objeto(curva_idônea, Ponto3D(-4,5,0), Ponto3D.zero(), Ponto3D.one(), label="Curva idônea")
-obj6 = Objeto(curva_idônea2, Ponto3D(-4,5,0), Ponto3D.zero(), Ponto3D.one(), label="Curva idônea2")
-obj7 = Objeto(grande_bezier, Ponto3D(0, 0, -4), Ponto3D.zero(), Ponto3D.one(), label="Grande Curva Bezier!!")
-obj8 = Objeto(grande_spline, Ponto3D(4, 0, -4), Ponto3D.zero(), Ponto3D.one(), label="Grande Curva Spline!!")
 
-
-objetos = [obj, obj1, obj2, obj3, obj4, obj5, obj6, obj7, obj8]
-
+objetos = [obj]

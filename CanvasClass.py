@@ -10,10 +10,12 @@ HANDLE_SIZE = 4  # metade do lado do quadrado dos handles
 
 class Canvas(tk.Canvas):
     """ Classe que representa a janela do programa """
-    def __init__(self, app, bg=None, highlightthickness=None, width=700,height=700) -> None:
+    def __init__(self, app, bg=None, highlightthickness=None, width=450,height=450,widthfb=450,heightfb=450) -> None:
         super().__init__(app,width=width,height=height, bg=bg, highlightthickness=highlightthickness)
         self.__width = width
         self.__height = height
+
+        self.__framebuffer = Framebuffer(widthfb, heightfb)
 
         # Dados da última renderização (para hit-test de seleção)
         self._last_formas = []
@@ -24,11 +26,11 @@ class Canvas(tk.Canvas):
 
     def _vp_x(self, x: float) -> float:
         m = VIEWPORT_MARGIN
-        return m + (1.0 - x) * (self.__width - 2 * m)
+        return int(m + (1.0 - x) * (self.__width - 2 * m))
 
     def _vp_y(self, y: float) -> float:
         m = VIEWPORT_MARGIN
-        return m + (1.0 - y) * (self.__height - 2 * m)
+        return int(m + (1.0 - y) * (self.__height - 2 * m))
 
     def _draw_viewport_border(self) -> None:
         m = VIEWPORT_MARGIN
@@ -57,6 +59,7 @@ class Canvas(tk.Canvas):
         self._last_owners = owners
         if formas:
             self.draw(formas)
+            print("aa")
             self._draw_selection()
 
     def draw(self, formas: list) -> None:
@@ -66,26 +69,24 @@ class Canvas(tk.Canvas):
         for forma in formas:
             positions = []
             for ponto in forma.allPontos:
-                positions.append(self._vp_x(ponto.x))
-                positions.append(self._vp_y(ponto.y))
+                positions.append((self._vp_x(ponto.x),self._vp_y(ponto.y)))
  
             if isinstance(forma, Ponto2D):
-                cx, cy = positions[0], positions[1]
+                cx, cy = positions[0]
                 cor = forma.contorno or "#ffffff"
-                self.create_oval(cx - 3, cy - 3, cx + 3, cy + 3,
-                                 outline=cor, fill=cor)
- 
+                self.__framebuffer.esboçar_pixel(cx,cy, self.hex2tuple(cor))
+
             elif isinstance(forma, Polígono2D):
                 outline = forma.contorno or ""
                 fill    = forma.enchimento or ""
-                self.create_polygon(*positions,
-                                    outline=outline, fill=fill,
-                                    width=forma.grossura_linha)
- 
+                self.__framebuffer.esboçar_poligono(positions, self.hex2tuple(fill))
+
             elif isinstance(forma, Linha2D):
-                self.create_line(*positions,
-                                 fill=forma.contorno or "#ffffff",
-                                 width=forma.grossura_linha)
+                self.__framebuffer.esboçar_linha(positions[0][0], positions[0][1], positions[1][0], positions[1][1], self.hex2tuple(cor)) # TODO: ta feio isso aq. dar suporte a multilinha
+
+        for i in range(self.__framebuffer.height):
+            for j in range(self.__framebuffer.width):
+                self.drawn_pixel(i,j, self.tuple2hex(self.__framebuffer.frame[i][j]))
 
     def _draw_selection(self) -> None:
         """Desenha outline tracejado amarelo + handles de vértice para o objeto selecionado."""
@@ -208,3 +209,99 @@ class Canvas(tk.Canvas):
     def width(self): return self.__width
     @property
     def height(self): return self.__height
+
+    def drawn_pixel(self, x, y, color):
+        self.create_line(x,y,x+1,y+1, fill=color)
+    
+    @staticmethod
+    def hex2tuple(hex:str) -> tuple[int,int,int]:
+        r = hex[1] + hex[2]
+        g = hex[3] + hex[4]
+        b = hex[5] + hex[6] # d o r
+
+        return (int(r, 16), int(g, 16), int(b, 16))
+
+    @staticmethod
+    def tuple2hex(tuple) -> str:
+        r = format(tuple[0], '02x')
+        g = format(tuple[1], '02x')
+        b = format(tuple[2], '02x')
+
+        return '#' + r + g + b
+
+
+class Framebuffer:
+    def __init__(self, largura, altura): 
+        self.__frame = [[(0,0,0) for j in range(altura)] for i in range(largura)]
+        self.__largura = largura
+        self.__altura = altura 
+
+    def limpar(self): 
+        for i in range(largura): 
+            for j in range(altura):
+                self.__frame[i][j] = (0,0,0)
+    
+    def esboçar_pixel(self, x, y, cor):
+        self.__frame[x][y] = (cor[0],cor[1],cor[2])
+
+    def esboçar_linha(self, x1, y1, x2, y2, cor):
+        dx = abs(x2 - x1)
+        dy = abs(y2 - y1)
+        sx = 1 if x1 < x2 else -1
+        sy = 1 if y1 < y2 else -1
+        erro = dx - dy
+
+        x, y = x1, y1
+        while True:
+            self.esboçar_pixel(x, y, cor) # TODO round x y??? 
+            if x == x2 and y == y2:
+                break
+            e2 = 2 * erro
+            if e2 > -dy:
+                erro -= dy
+                x += sx
+            if e2 < dx:
+                erro += dx
+                y += sy
+
+    def esboçar_poligono(self, vertices, cor): # Sem trapézios: implementando scanline diretamente
+        y_min = min(v[1] for v in vertices)
+        y_max = max(v[1] for v in vertices)
+
+        for y in range(y_min, y_max + 1):
+            interseccoes = []
+
+            for i in range(len(vertices)):
+                v1 = vertices[i]
+                v2 = vertices[(i+1) % len(vertices)]
+
+                if v1[1] <= y <= v2[1] or v2[1] <= y <= v1[1]:
+                    if v2[1] - v1[1] == 0: # Aresta horizontal
+                        x = v1[0]  
+                        if not (int(x) in interseccoes):
+                            interseccoes.append(x)
+                        continue
+
+                    x = v1[0] + (y - v1[1]) * ((v2[0] - v1[0]) / (v2[1] - v1[1]))
+                    if not (int(x) in interseccoes):
+                        interseccoes.append(int(x))
+
+            interseccoes.sort()
+            for i in range(0, len(interseccoes)-1, 2):
+                x1 = interseccoes[i]
+                x2 = interseccoes[i+1]
+                for x in range(int(x1), int(x2) + 1):
+                    self.esboçar_pixel(x, y, cor)
+
+    @property
+    def frame(self): return self.__frame
+
+    @property
+    def width(self): return self.__largura
+
+    @property
+    def height(self): return self.__altura
+
+# f = Framebuffer(10,10)
+# f.esboçar_poligono(((1,1),(1,4),(4,4),(4,1)),(1,1,1))
+# [print(*[1 if j != (0,0,0) else 0 for j in i]) for i in f.frame]
