@@ -5,6 +5,8 @@ from typing import *
 
 from Style import *
 
+from PIL import Image, ImageTk
+
 VIEWPORT_MARGIN = 40
 HANDLE_SIZE = 4  # metade do lado do quadrado dos handles
 
@@ -16,6 +18,7 @@ class Canvas(tk.Canvas):
         self.__height = height
 
         self.__framebuffer = Framebuffer(widthfb, heightfb)
+        self.__frame = None
 
         # Dados da última renderização (para hit-test de seleção)
         self._last_formas = []
@@ -88,9 +91,20 @@ class Canvas(tk.Canvas):
             elif isinstance(forma, Linha2D):
                 self.__framebuffer.esboçar_linha(positions[0][0], positions[0][1], positions[1][0], positions[1][1], self.hex2tuple(cor)) # TODO: ta feio isso aq. dar suporte a multilinha
 
-        for i in range(self.__framebuffer.diffquad[0][0], self.__framebuffer.diffquad[1][0]): # Desenha apenas área editada no
-            for j in range(self.__framebuffer.diffquad[0][1], self.__framebuffer.diffquad[1][1]): # último esboço (otimização)
-                self.drawn_pixel(self._vp_x(i), self._vp_y(j), 30, self.tuple2hex(self.__framebuffer.frame[i][j]))
+        dados = []
+        for i in self.__framebuffer.frame:
+            for j in i:
+                for k in j:
+                    dados.append(k)
+
+        self.__frameImage = Image.frombytes('RGB', (self.__framebuffer.width, self.__framebuffer.height), bytes(bytearray(dados))).resize((self.width-VIEWPORT_MARGIN*2, self.height-VIEWPORT_MARGIN*2), Image.Resampling.NEAREST).rotate(90, expand=True)
+        self.frame = ImageTk.PhotoImage(self.__frameImage)
+
+        self.create_image(VIEWPORT_MARGIN,VIEWPORT_MARGIN, image=self.frame, anchor="nw")
+
+#        for i in range(self.__framebuffer.diffquad[0][0], self.__framebuffer.diffquad[1][0]): # Desenha apenas área editada no
+#            for j in range(self.__framebuffer.diffquad[0][1], self.__framebuffer.diffquad[1][1]): # último esboço (otimização)
+#                self.drawn_pixel(self._vp_x(i), self._vp_y(j), 30, self.tuple2hex(self.__framebuffer.frame[i][j]))
 
     def _draw_selection(self) -> None:
         """Desenha outline tracejado amarelo + handles de vértice para o objeto selecionado."""
