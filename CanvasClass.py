@@ -10,7 +10,7 @@ HANDLE_SIZE = 4  # metade do lado do quadrado dos handles
 
 class Canvas(tk.Canvas):
     """ Classe que representa a janela do programa """
-    def __init__(self, app, bg=None, highlightthickness=None, width=450,height=450,widthfb=450,heightfb=450) -> None:
+    def __init__(self, app, bg=None, highlightthickness=None, width=300,height=300,widthfb=150,heightfb=150) -> None:
         super().__init__(app,width=width,height=height, bg=bg, highlightthickness=highlightthickness)
         self.__width = width
         self.__height = height
@@ -26,11 +26,11 @@ class Canvas(tk.Canvas):
 
     def _vp_x(self, x: float) -> float:
         m = VIEWPORT_MARGIN
-        return int(m + (1.0 - x) * (self.__width - 2 * m))
+        return int(m + x/self.__framebuffer.width * (self.__width - 2 * m))
 
     def _vp_y(self, y: float) -> float:
         m = VIEWPORT_MARGIN
-        return int(m + (1.0 - y) * (self.__height - 2 * m))
+        return int(m + y/self.__framebuffer.height * (self.__height - 2 * m))
 
     def _draw_viewport_border(self) -> None:
         m = VIEWPORT_MARGIN
@@ -59,18 +59,22 @@ class Canvas(tk.Canvas):
         self._last_owners = owners
         if formas:
             self.draw(formas)
-            print("aa")
             self._draw_selection()
 
     def draw(self, formas: list) -> None:
         if not isinstance(formas, list):
             raise TypeError("Formas não é uma lista")
- 
+
+        self.__framebuffer.limpar()
+
         for forma in formas:
             positions = []
             for ponto in forma.allPontos:
-                positions.append((self._vp_x(ponto.x),self._vp_y(ponto.y)))
- 
+                positions.append((
+                    int((1-ponto.x)*(self.__framebuffer.width-1)),
+                    int((1-ponto.y)*(self.__framebuffer.height-1))
+                    ))
+
             if isinstance(forma, Ponto2D):
                 cx, cy = positions[0]
                 cor = forma.contorno or "#ffffff"
@@ -84,9 +88,9 @@ class Canvas(tk.Canvas):
             elif isinstance(forma, Linha2D):
                 self.__framebuffer.esboçar_linha(positions[0][0], positions[0][1], positions[1][0], positions[1][1], self.hex2tuple(cor)) # TODO: ta feio isso aq. dar suporte a multilinha
 
-        for i in range(self.__framebuffer.height):
-            for j in range(self.__framebuffer.width):
-                self.drawn_pixel(i,j, self.tuple2hex(self.__framebuffer.frame[i][j]))
+        for i in range(self.__framebuffer.diffquad[0][0], self.__framebuffer.diffquad[1][0]): # Desenha apenas área editada no
+            for j in range(self.__framebuffer.diffquad[0][1], self.__framebuffer.diffquad[1][1]): # último esboço (otimização)
+                self.drawn_pixel(self._vp_x(i), self._vp_y(j), 30, self.tuple2hex(self.__framebuffer.frame[i][j]))
 
     def _draw_selection(self) -> None:
         """Desenha outline tracejado amarelo + handles de vértice para o objeto selecionado."""
@@ -210,9 +214,9 @@ class Canvas(tk.Canvas):
     @property
     def height(self): return self.__height
 
-    def drawn_pixel(self, x, y, color):
-        self.create_line(x,y,x+1,y+1, fill=color)
-    
+    def drawn_pixel(self, x, y, t, color):
+        self.create_rectangle(x,y,x+t,y+t,fill=color,outline=color)
+
     @staticmethod
     def hex2tuple(hex:str) -> tuple[int,int,int]:
         r = hex[1] + hex[2]
@@ -234,11 +238,16 @@ class Framebuffer:
     def __init__(self, largura, altura): 
         self.__frame = [[(0,0,0) for j in range(altura)] for i in range(largura)]
         self.__largura = largura
-        self.__altura = altura 
+        self.__altura = altura
+
+        # Não é usual, mas por causa de limitações de poder de computação, foi otimizado
+        # criando um quadrado com os últimos esboços no framebuffer, os pixels novos desenhados
+        # serão apenas os que estão nesta área
+        self.__diffquad = [(0,0), (altura,largura)]
 
     def limpar(self): 
-        for i in range(largura): 
-            for j in range(altura):
+        for i in range(self.__largura): 
+            for j in range(self.__altura):
                 self.__frame[i][j] = (0,0,0)
     
     def esboçar_pixel(self, x, y, cor):
@@ -292,6 +301,18 @@ class Framebuffer:
                 x2 = interseccoes[i+1]
                 for x in range(int(x1), int(x2) + 1):
                     self.esboçar_pixel(x, y, cor)
+
+    def addCache(self, x, y):
+        """ Inclui ponto do framebuffer na área a ser redesenhada """
+        if x < self.diffquad[0][0]: self.diffquad[0][0] = x
+        if y < self.diffquad[0][1]: self.diffquad[0][1] = y
+        if x > self.diffquad[1][0]: self.diffquad[1][0] = x
+        if y > self.diffquad[1][1]: self.diffquad[1][1] = y
+
+    def clearCache(self): self.diffquad = [[0,0], [0,0]]
+
+    @property
+    def diffquad(self): return self.__diffquad
 
     @property
     def frame(self): return self.__frame

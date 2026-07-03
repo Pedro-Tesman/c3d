@@ -18,7 +18,7 @@ quase_pentagono = Malha([Polígono3D(
             Ponto3D(0,4, 0),
             Ponto3D(2,2, 0),
             Ponto3D(1,-1, 0),
-            contorno="#000000"
+            enchimento="#FFFF00"
             )])
 
 triangulo_isoceles = Malha([Polígono3D(
@@ -93,5 +93,6 @@ grande_spline = Malha([BSpline3D(
 
 
 obj = Objeto(quadrado_impossivel, Ponto3D(2,2,2), Ponto3D.zero(), Ponto3D.one(), label="Quadrado impossivel")
+obj2 = Objeto(quase_pentagono, Ponto3D(5,5,5), Ponto3D(90,0,0), Ponto3D.one(), label="Quase pentágono")
 
-objetos = [obj]
+objetos = [obj, obj2]
