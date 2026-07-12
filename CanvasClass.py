@@ -2,7 +2,7 @@ import tkinter as tk
 from Geometrics import *
 from Basics import *
 from typing import *
-
+from math import inf
 from Style import *
 
 from PIL import Image, ImageTk
@@ -12,7 +12,7 @@ HANDLE_SIZE = 4  # metade do lado do quadrado dos handles
 
 class Canvas(tk.Canvas):
     """ Classe que representa a janela do programa """
-    def __init__(self, app, bg=None, highlightthickness=None, width=300,height=300,widthfb=150,heightfb=150) -> None:
+    def __init__(self, app, bg=None, highlightthickness=None, width=300,height=300,widthfb=300,heightfb=300) -> None:
         super().__init__(app,width=width,height=height, bg=bg, highlightthickness=highlightthickness)
         self.__width = width
         self.__height = height
@@ -75,21 +75,22 @@ class Canvas(tk.Canvas):
             for ponto in forma.allPontos:
                 positions.append((
                     int((1-ponto.x)*(self.__framebuffer.width-1)),
-                    int((1-ponto.y)*(self.__framebuffer.height-1))
+                    int((1-ponto.y)*(self.__framebuffer.height-1)),
+                    ponto.z
                     ))
-
-            if isinstance(forma, Ponto2D):
-                cx, cy = positions[0]
+            # [print(i.x,i.y,i.z) for i in forma.allPontos]
+            if isinstance(forma, Ponto3D):
+                cx, cy, cz = positions[0]
                 cor = forma.contorno or "#ffffff"
-                self.__framebuffer.esboçar_pixel(cx,cy, self.hex2tuple(cor))
+                self.__framebuffer.esboçar_pixel(cx,cy, cz, self.hex2tuple(cor))
 
-            elif isinstance(forma, Polígono2D):
+            elif isinstance(forma, Polígono3D):
                 outline = forma.contorno or ""
                 fill    = forma.enchimento or ""
-                self.__framebuffer.esboçar_poligono(positions, self.hex2tuple(fill))
+                self.__framebuffer.esboçar_poligono_com_z(positions, self.hex2tuple(fill))
 
-            elif isinstance(forma, Linha2D):
-                self.__framebuffer.esboçar_linha(positions[0][0], positions[0][1], positions[1][0], positions[1][1], self.hex2tuple(cor)) # TODO: ta feio isso aq. dar suporte a multilinha
+            elif isinstance(forma, Linha3D):
+                self.__framebuffer.esboçar_linha(positions[0][0], positions[0][1], positions[0][2], positions[1][0], positions[1][1], positions[1][2], self.hex2tuple(cor)) # TODO: ta feio isso aq. dar suporte a multilinha
 
         dados = []
         for i in self.__framebuffer.frame:
@@ -101,10 +102,6 @@ class Canvas(tk.Canvas):
         self.frame = ImageTk.PhotoImage(self.__frameImage)
 
         self.create_image(VIEWPORT_MARGIN,VIEWPORT_MARGIN, image=self.frame, anchor="nw")
-
-#        for i in range(self.__framebuffer.diffquad[0][0], self.__framebuffer.diffquad[1][0]): # Desenha apenas área editada no
-#            for j in range(self.__framebuffer.diffquad[0][1], self.__framebuffer.diffquad[1][1]): # último esboço (otimização)
-#                self.drawn_pixel(self._vp_x(i), self._vp_y(j), 30, self.tuple2hex(self.__framebuffer.frame[i][j]))
 
     def _draw_selection(self) -> None:
         """Desenha outline tracejado amarelo + handles de vértice para o objeto selecionado."""
@@ -247,25 +244,32 @@ class Canvas(tk.Canvas):
 
         return '#' + r + g + b
 
-
 class Framebuffer:
     def __init__(self, largura, altura): 
-        self.__frame = [[(0,0,0) for j in range(altura)] for i in range(largura)]
+        self.__frame = [[(0, 0, 0) for _ in range(altura)] for _ in range(largura)]
+        self.__zbuffer = [[float('inf') for _ in range(altura)] for _ in range(largura)]
         self.__largura = largura
         self.__altura = altura
-
-        # Não é usual, mas por causa de limitações de poder de computação, foi otimizado
-        # criando um quadrado com os últimos esboços no framebuffer, os pixels novos desenhados
-        # serão apenas os que estão nesta área
-        self.__diffquad = [(0,0), (altura,largura)]
 
     def limpar(self): 
         for i in range(self.__largura): 
             for j in range(self.__altura):
-                self.__frame[i][j] = (0,0,0)
-    
+                self.__frame[i][j] = (0, 0, 0)
+                self.__zbuffer[i][j] = float('inf')
+
     def esboçar_pixel(self, x, y, cor):
-        self.__frame[x][y] = (cor[0],cor[1],cor[2])
+        x = int(round(x))
+        y = int(round(y))
+        if 0 <= x < self.__largura and 0 <= y < self.__altura:
+            self.__frame[x][y] = (cor[0], cor[1], cor[2])
+
+    def esboçar_pixel_com_z(self, x, y, z, cor):
+        x = int(round(x))
+        y = int(round(y))
+        if 0 <= x < self.__largura and 0 <= y < self.__altura:
+            if z < self.__zbuffer[x][y]:
+                self.__frame[x][y] = (cor[0], cor[1], cor[2])
+                self.__zbuffer[x][y] = z
 
     def esboçar_linha(self, x1, y1, x2, y2, cor):
         dx = abs(x2 - x1)
@@ -276,7 +280,7 @@ class Framebuffer:
 
         x, y = x1, y1
         while True:
-            self.esboçar_pixel(x, y, cor) # TODO round x y??? 
+            self.esboçar_pixel(x, y, cor)
             if x == x2 and y == y2:
                 break
             e2 = 2 * erro
@@ -287,56 +291,134 @@ class Framebuffer:
                 erro += dx
                 y += sy
 
-    def esboçar_poligono(self, vertices, cor): # Sem trapézios: implementando scanline diretamente
-        y_min = min(v[1] for v in vertices)
-        y_max = max(v[1] for v in vertices)
+    def esboçar_linha_com_z(self, x1, y1, z1, x2, y2, z2, cor):
+        dx = abs(x2 - x1)
+        dy = abs(y2 - y1)
+        sx = 1 if x1 < x2 else -1
+        sy = 1 if y1 < y2 else -1
+        erro = dx - dy
+
+        x, y = x1, y1
+        z = z1
+        comprimento = max(dx, dy) + 1
+        dz = (z2 - z1) / comprimento if comprimento > 0 else 0
+
+        while True:
+            self.esboçar_pixel_com_z(x, y, z, cor)
+            if x == x2 and y == y2:
+                break
+            e2 = 2 * erro
+            if e2 > -dy:
+                erro -= dy
+                x += sx
+            if e2 < dx:
+                erro += dx
+                y += sy
+            z += dz
+
+    def esboçar_poligono(self, vertices, cor):
+        if len(vertices) < 3:
+            return
+        
+        y_min = int(min(v[1] for v in vertices))
+        y_max = int(max(v[1] for v in vertices))
 
         for y in range(y_min, y_max + 1):
             interseccoes = []
 
             for i in range(len(vertices)):
                 v1 = vertices[i]
-                v2 = vertices[(i+1) % len(vertices)]
+                v2 = vertices[(i + 1) % len(vertices)]
 
-                if v1[1] <= y <= v2[1] or v2[1] <= y <= v1[1]:
-                    if v2[1] - v1[1] == 0: # Aresta horizontal
-                        x = v1[0]  
-                        if not (int(x) in interseccoes):
-                            interseccoes.append(x)
+                if (v1[1] <= y < v2[1]) or (v2[1] <= y < v1[1]):
+                    if v2[1] - v1[1] == 0:
                         continue
-
-                    x = v1[0] + (y - v1[1]) * ((v2[0] - v1[0]) / (v2[1] - v1[1]))
-                    if not (int(x) in interseccoes):
-                        interseccoes.append(int(x))
+                    
+                    t = (y - v1[1]) / (v2[1] - v1[1])
+                    x = v1[0] + t * (v2[0] - v1[0])
+                    interseccoes.append(x)
 
             interseccoes.sort()
-            for i in range(0, len(interseccoes)-1, 2):
-                x1 = interseccoes[i]
-                x2 = interseccoes[i+1]
-                for x in range(int(x1), int(x2) + 1):
+            for i in range(0, len(interseccoes) - 1, 2):
+                x1 = int(interseccoes[i])
+                x2 = int(interseccoes[i + 1])
+                for x in range(x1, x2 + 1):
                     self.esboçar_pixel(x, y, cor)
 
-    def addCache(self, x, y):
-        """ Inclui ponto do framebuffer na área a ser redesenhada """
-        if x < self.diffquad[0][0]: self.diffquad[0][0] = x
-        if y < self.diffquad[0][1]: self.diffquad[0][1] = y
-        if x > self.diffquad[1][0]: self.diffquad[1][0] = x
-        if y > self.diffquad[1][1]: self.diffquad[1][1] = y
+    def esboçar_poligono_com_z(self, vertices, cor):
+        if len(vertices) < 3:
+            return
+        
+        y_min = int(min(v[1] for v in vertices))
+        y_max = int(max(v[1] for v in vertices))
 
-    def clearCache(self): self.diffquad = [[0,0], [0,0]]
+        for y in range(y_min, y_max + 1):
+            interseccoes = []
 
-    @property
-    def diffquad(self): return self.__diffquad
+            for i in range(len(vertices)):
+                v1 = vertices[i]
+                v2 = vertices[(i + 1) % len(vertices)]
+
+                if (v1[1] <= y < v2[1]) or (v2[1] <= y < v1[1]):
+                    if v2[1] - v1[1] == 0:
+                        continue
+                    
+                    t = (y - v1[1]) / (v2[1] - v1[1])
+                    x = v1[0] + t * (v2[0] - v1[0])
+                    z = v1[2] + t * (v2[2] - v1[2])
+                    interseccoes.append((x, z))
+
+            interseccoes.sort(key=lambda p: p[0])
+            
+            for i in range(0, len(interseccoes) - 1, 2):
+                x1, z1 = interseccoes[i]
+                x2, z2 = interseccoes[i + 1]
+                
+                for x in range(int(x1), int(x2) + 1):
+                    t = (x - x1) / (x2 - x1) if (x2 - x1) != 0 else 0
+                    z = z1 + t * (z2 - z1)
+                    self.esboçar_pixel_com_z(x, y, z, cor)
+
+    def esboçar_triangulo_com_z(self, v0, v1, v2, cor):
+        if v0[1] > v1[1]: v0, v1 = v1, v0
+        if v0[1] > v2[1]: v0, v2 = v2, v0
+        if v1[1] > v2[1]: v1, v2 = v2, v1
+        
+        y_min = int(v0[1])
+        y_max = int(v2[1])
+        
+        for y in range(y_min, y_max + 1):
+            arestas = []
+            
+            for a, b in [(v0, v1), (v1, v2), (v2, v0)]:
+                if (a[1] <= y < b[1]) or (b[1] <= y < a[1]):
+                    if a[1] != b[1]:
+                        t = (y - a[1]) / (b[1] - a[1])
+                        x = a[0] + t * (b[0] - a[0])
+                        z = a[2] + t * (b[2] - a[2])
+                        arestas.append((x, z))
+            
+            if len(arestas) < 2:
+                continue
+            
+            arestas.sort(key=lambda p: p[0])
+            
+            x_esq, z_esq = arestas[0]
+            x_dir, z_dir = arestas[-1]
+            
+            for x in range(int(x_esq), int(x_dir) + 1):
+                t = (x - x_esq) / (x_dir - x_esq) if (x_dir - x_esq) != 0 else 0
+                z = z_esq + t * (z_dir - z_esq)
+                self.esboçar_pixel_com_z(x, y, z, cor)
 
     @property
     def frame(self): return self.__frame
+
+    @property
+    def zbuffer(self): return self.__zbuffer
 
     @property
     def width(self): return self.__largura
 
     @property
     def height(self): return self.__altura
-
-# f = Framebuffer(10,10)
-# f.esboçar_poligono(((1,1),(1,4),(4,4),(4,1)),(1,1,1))
-# [print(*[1 if j != (0,0,0) else 0 for j in i]) for i in f.frame]

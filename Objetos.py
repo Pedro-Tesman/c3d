@@ -92,7 +92,7 @@ grande_spline = Malha([BSpline3D(
     )])
 
 
-obj = Objeto(quadrado_impossivel, Ponto3D(2,2,2), Ponto3D.zero(), Ponto3D.one(), label="Quadrado impossivel")
-obj2 = Objeto(quase_pentagono, Ponto3D(5,5,5), Ponto3D(90,0,0), Ponto3D.one(), label="Quase pentágono")
+obj = Objeto(quadrado_impossivel, Ponto3D.zero(), Ponto3D.zero(), Ponto3D.one(), label="Quadrado impossivel")
+obj2 = Objeto(quase_pentagono, Ponto3D.zero(), Ponto3D(90,0,0), Ponto3D.one(), label="Quase pentágono")
 
 objetos = [obj, obj2]

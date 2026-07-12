@@ -66,7 +66,7 @@ class Receptor():
     def worldToScreenRender(self) -> tuple[list[Forma2D], list]:
         """Retorna (lista_formas_2d, lista_owner) onde owner[i] é o Objeto de formas[i]."""
         objetosVistos = self.esp.objetos
-        formas2D = []  # (forma2d, dist, obj)
+        formas2D = []  # (forma3d [2d + distancia], obj)
 
         for obj in objetosVistos:
             for forma in obj.malha.formas:
@@ -78,13 +78,12 @@ class Receptor():
                 elif isinstance(forma, Polígono3D):
                     self._processar_poligono(forma, obj, formas2D)
 
-        formas2D.sort(key=lambda x: x[1], reverse=True)
-        formas  = [f for f, _, _ in formas2D]
-        owners  = [o for _, _, o in formas2D]
+        formas  = [f for f, _ in formas2D]
+        owners  = [o for _, o in formas2D]
         return formas, owners
 
-    def _para_ppc(self, ponto: Ponto3D) -> tuple[Ponto2D, float]:
-        """Converte ponto do mundo para PPC (coordenadas -1 a 1) e retorna (Ponto2D, distância).
+    def _para_ppc(self, ponto: Ponto3D) -> tuple[Ponto3D, float]:
+        """Converte ponto do mundo para PPC (coordenadas -1 a 1) e retorna Ponto3D(POnto2D, distância).
 
         Suporta dois modos:
           - 'perspectiva' : projeção perspectiva (COP no pos da câmera; área varia com z)
@@ -114,13 +113,14 @@ class Receptor():
             x_ppc = p_cam.x / half_w
             y_ppc = p_cam.y / half_h
 
-        return Ponto2D(x_ppc, y_ppc), p_cam.distância(Ponto3D.zero())
+        return Ponto3D(x_ppc, y_ppc, p_cam.distância(Ponto3D.zero()))
 
-    def _ppc_para_viewport(self, ponto_ppc: Ponto2D) -> Ponto2D:
+    def _ppc_para_viewport(self, ponto_ppc: Ponto3D) -> Ponto3D:
         """Converte PPC (-1 a 1) para viewport (0 a 1)"""
-        return Ponto2D(
+        return Ponto3D(
             (ponto_ppc.x + 1) / 2,
-            (ponto_ppc.y + 1) / 2
+            (ponto_ppc.y + 1) / 2,
+            ponto_ppc.z
         )
 
     def _processar_ponto(self, forma: Ponto3D, obj, formas2D):
@@ -132,21 +132,16 @@ class Receptor():
         # Clipping em PPC
         if self._clip_ponto_ppc(ponto_ppc):
             ponto_view = self._ppc_para_viewport(ponto_ppc)
-            formas2D.append((ponto_view, dist, obj))
+            formas2D.append((ponto_view, obj))
 
     def _processar_linha(self, forma: Linha3D, obj, formas2D):
         pontos_ppc = []
-        dists = []
         for v in forma.allPontos:
             res = self._para_ppc(v)
             if res is None:
                 return  # linha com ponto atrás? melhor tratar segmento a segmento
-            p_ppc, d = res
+            p_ppc = res
             pontos_ppc.append(p_ppc)
-            dists.append(d)
-
-        # Calcula distância média para ordenação
-        dist_media = sum(dists) / len(dists)
 
         # Segmentos da linha (considerando que linha pode ter vários pontos)
         for i in range(len(pontos_ppc)-1):
@@ -158,30 +153,26 @@ class Receptor():
                 p1_view = self._ppc_para_viewport(p1_ppc)
                 p2_view = self._ppc_para_viewport(p2_ppc)
 
-                linha2d = Linha2D(p1_view, p2_view, contorno=forma.contorno, grossura_linha=forma.grossura_linha)
+                linha2d = Linha3D(p1_view, p2_view, contorno=forma.contorno, grossura_linha=forma.grossura_linha)
 
-                formas2D.append((linha2d, dist_media, obj))
+                formas2D.append((linha2d, obj))
 
     def _processar_poligono(self, forma: Polígono3D, obj, formas2D):
         pontos_ppc = []
-        dists = []
         for v in forma.allPontos:
             res = self._para_ppc(v)
             if res is None:
                 return
-            p_ppc, d = res
+            p_ppc = res
             pontos_ppc.append(p_ppc)
-            dists.append(d)
-
-        dist_media = sum(dists) / len(dists)
 
         clip_result = self.clipStrategyPoligono.clip(pontos_ppc)
         if clip_result:
             pontos_view = [self._ppc_para_viewport(p) for p in clip_result]
-            poli2d = Polígono2D(*pontos_view, contorno=forma.contorno, enchimento=forma.enchimento, grossura_linha=forma.grossura_linha)
-            formas2D.append((poli2d, dist_media, obj))
+            poli2d = Polígono3D(*pontos_view, contorno=forma.contorno, enchimento=forma.enchimento, grossura_linha=forma.grossura_linha)
+            formas2D.append((poli2d, obj))
 
-    def _clip_ponto_ppc(self, ponto_ppc: Ponto2D) -> bool:
+    def _clip_ponto_ppc(self, ponto_ppc: Ponto3D) -> bool:
         """Clipping de ponto em PPC (janela -1 a 1)"""
         return -1 <= ponto_ppc.x <= 1 and -1 <= ponto_ppc.y <= 1
 

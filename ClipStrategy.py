@@ -62,18 +62,26 @@ class CohenSutherland(ClipStrategyReta):
             
             # Calcula interseção com as bordas
             if codigo_fora & self.TOP:
-                x = p1.x + (p2.x - p1.x) * (self.pmax.y - p1.y) / (p2.y - p1.y)
-                ponto_int = Ponto2D(x, self.pmax.y)
+                t = (self.pmax.y - p1.y) / (p2.y - p1.y)
+                x = p1.x + t * (p2.x - p1.x)
+                z = p1.z + t * (p2.z - p1.z)
+                ponto_int = Ponto3D(x, self.pmax.y, z)
             elif codigo_fora & self.BOTTOM:
-                x = p1.x + (p2.x - p1.x) * (self.pmin.y - p1.y) / (p2.y - p1.y)
-                ponto_int = Ponto2D(x, self.pmin.y)
+                t = (self.pmin.y - p1.y) / (p2.y - p1.y)
+                x = p1.x + t * (p2.x - p1.x)
+                z = p1.z + t * (p2.z - p1.z)
+                ponto_int = Ponto3D(x, self.pmin.y, z)
             elif codigo_fora & self.RIGHT:
-                y = p1.y + (p2.y - p1.y) * (self.pmax.x - p1.x) / (p2.x - p1.x)
-                ponto_int = Ponto2D(self.pmax.x, y)
+                t = (self.pmax.x - p1.x) / (p2.x - p1.x)
+                y = p1.y + t * (p2.y - p1.y)
+                z = p1.z + t * (p2.z - p1.z)
+                ponto_int = Ponto3D(self.pmax.x, y, z)
             elif codigo_fora & self.LEFT:
-                y = p1.y + (p2.y - p1.y) * (self.pmin.x - p1.x) / (p2.x - p1.x)
-                ponto_int = Ponto2D(self.pmin.x, y)
-            
+                t = (self.pmin.x - p1.x) / (p2.x - p1.x)
+                y = p1.y + t * (p2.y - p1.y)
+                z = p1.z + t * (p2.z - p1.z)
+                ponto_int = Ponto3D(self.pmin.x, y, z)
+
             # Substitui o ponto fora pelo ponto de interseção
             if codigo_fora == codigo1:
                 p1 = ponto_int
@@ -86,12 +94,17 @@ class LiangBarsky(ClipStrategyReta):
     def __init__(self, pmin:Ponto2D, pmax:Ponto2D):
         super().__init__(pmin, pmax)
 
-    def clip(self, p1, p2):
-        x1, y1 = p1.x, p1.y
-        x2, y2 = p2.x, p2.y
+    def clip(self, p1: Ponto3D, p2: Ponto3D):
+        """
+        Clipping de linha usando Liang-Barsky.
+        Retorna Ponto3D com Z interpolado para os novos vértices.
+        """
+        x1, y1, z1 = p1.x, p1.y, p1.z
+        x2, y2, z2 = p2.x, p2.y, p2.z
 
         dx = x2 - x1
         dy = y2 - y1
+        dz = z2 - z1
 
         p = [-dx, dx, -dy, dy]
         q = [x1 - self.pmin.x, self.pmax.x - x1, 
@@ -115,11 +128,14 @@ class LiangBarsky(ClipStrategyReta):
 
         x1_clip = x1 + u1 * dx
         y1_clip = y1 + u1 * dy
+        z1_clip = z1 + u1 * dz
+
         x2_clip = x1 + u2 * dx
         y2_clip = y1 + u2 * dy
+        z2_clip = z1 + u2 * dz
 
-        return (Ponto2D(x1_clip, y1_clip), 
-                Ponto2D(x2_clip, y2_clip))
+        return (Ponto3D(x1_clip, y1_clip, z1_clip),
+                Ponto3D(x2_clip, y2_clip, z2_clip))
 
 class ClipStrategyPoligono(ABC):
     """ Classe abstrata representando uma estratégia de clipping para polígonos """
@@ -152,60 +168,54 @@ class SutherlandHodgman(ClipStrategyPoligono):
     
     def clip(self, vertices):
         """
-        Aplica clipagem em um polígono (lista de pontos)
+        Aplica clipagem em um polígono (lista de pontos 3D)
         Retorna novo polígono ou None se completamente fora
         """
         if not vertices or len(vertices) < 3:
             return None
-        
+
         poligono_atual = vertices.copy()
-        
-        # Aplica clipagem contra cada borda
+
         for nome_borda, valor_borda in self.bordas:
             poligono_atual = self._clip_contra_borda(
                 poligono_atual, nome_borda, valor_borda
             )
-            if not poligono_atual:  # Polígono completamente fora
+            if not poligono_atual:
                 return None
-        
+
         return poligono_atual
-    
+
     def _clip_contra_borda(self, vertices, nome_borda, valor_borda):
-        """Recorta polígono contra uma única borda"""
+        """Recorta polígono contra uma única borda (com Z interpolado)"""
         novos_vertices = []
-        
+
         n = len(vertices)
         if n == 0:
             return []
-        
+
         for i in range(n):
             atual = vertices[i]
-            anterior = vertices[i - 1]  # Último ponto conecta ao primeiro
-            
+            anterior = vertices[i - 1]
+
             dentro_atual = self._dentro(atual, nome_borda, valor_borda)
             dentro_anterior = self._dentro(anterior, nome_borda, valor_borda)
-            
+
             if dentro_anterior and dentro_atual:
-                # Caso 1: Ambos dentro - adiciona atual
                 novos_vertices.append(atual)
-                
+
             elif dentro_anterior and not dentro_atual:
-                # Caso 2: Saindo - adiciona interseção
                 ponto_int = self._interseccao(anterior, atual, nome_borda, valor_borda)
                 if ponto_int:
                     novos_vertices.append(ponto_int)
-                    
+
             elif not dentro_anterior and dentro_atual:
-                # Caso 3: Entrando - adiciona interseção e atual
                 ponto_int = self._interseccao(anterior, atual, nome_borda, valor_borda)
                 if ponto_int:
                     novos_vertices.append(ponto_int)
                 novos_vertices.append(atual)
-                
-            # Caso 4: Ambos fora - não adiciona nada
-        
+
         return novos_vertices
-    
+
     def _dentro(self, ponto, nome_borda, valor_borda):
         """Verifica se ponto está dentro em relação à borda"""
         if nome_borda == 'esquerda':
@@ -217,31 +227,22 @@ class SutherlandHodgman(ClipStrategyPoligono):
         elif nome_borda == 'cima':
             return ponto.y <= valor_borda
         return False
-    
-    def _interseccao(self, p1, p2, nome_borda, valor_borda):
-        """Calcula ponto de interseção da reta p1-p2 com a borda"""
-        if p1.x == p2.x:  # Reta vertical
-            if nome_borda in ['esquerda', 'direita']:
-                y = p1.y + (p2.y - p1.y) * (valor_borda - p1.x) / (p2.x - p1.x)
-                return Ponto2D(valor_borda, y)
-            else:  # Borda horizontal
-                return Ponto2D(p1.x, valor_borda)
-                
-        elif p1.y == p2.y:  # Reta horizontal
-            if nome_borda in ['cima', 'baixo']:
-                x = p1.x + (p2.x - p1.x) * (valor_borda - p1.y) / (p2.y - p1.y)
-                return Ponto2D(x, valor_borda)
-            else:  # Borda vertical
-                return Ponto2D(valor_borda, p1.y)
-        
-        else:  # Reta diagonal
-            if nome_borda in ['esquerda', 'direita']:
-                # Interseção com vertical
-                t = (valor_borda - p1.x) / (p2.x - p1.x)
-                y = p1.y + t * (p2.y - p1.y)
-                return Ponto2D(valor_borda, y)
-            else:
-                # Interseção com horizontal
-                t = (valor_borda - p1.y) / (p2.y - p1.y)
-                x = p1.x + t * (p2.x - p1.x)
-                return Ponto2D(x, valor_borda)
+
+    def _interseccao(self, p1: Ponto3D, p2: Ponto3D, nome_borda, valor_borda) -> Ponto3D:
+        t = 0.0
+
+        if nome_borda in ['esquerda', 'direita']:
+            if p2.x == p1.x:
+                return None
+            t = (valor_borda - p1.x) / (p2.x - p1.x)
+            y = p1.y + t * (p2.y - p1.y)
+            z = p1.z + t * (p2.z - p1.z)
+            return Ponto3D(valor_borda, y, z)
+
+        else:
+            if p2.y == p1.y:
+                return None
+            t = (valor_borda - p1.y) / (p2.y - p1.y)
+            x = p1.x + t * (p2.x - p1.x)
+            z = p1.z + t * (p2.z - p1.z)
+            return Ponto3D(x, valor_borda, z)
