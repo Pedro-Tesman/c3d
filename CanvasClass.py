@@ -4,6 +4,7 @@ from Basics import *
 from typing import *
 from math import inf
 from Style import *
+from Material import *
 
 from PIL import Image, ImageTk
 
@@ -54,28 +55,29 @@ class Canvas(tk.Canvas):
         self.create_text(m + 4, self.__height - m - 6, text="(-1,-1)", anchor=tk.SW, **lbl_style)
         self.create_text(self.__width - m - 4, self.__height - m - 6, text="(+1,-1)", anchor=tk.SE, **lbl_style)
 
-    def drawn(self, formas, owners=None) -> None:
+    def drawn(self, formas, owners, normas) -> None:
         self._draw_viewport_border()
         if owners is None:
             owners = [None] * len(formas) if formas else []
         self._last_formas = formas if formas else []
         self._last_owners = owners
         if formas:
-            self.draw(formas)
+            self.draw(formas, owners, normas)
             self._draw_selection()
 
-    def draw(self, formas: list) -> None:
+    def draw(self, formas:list, owners, normas) -> None:
         if not isinstance(formas, list):
             raise TypeError("Formas não é uma lista")
 
         self.__framebuffer.limpar()
 
-        for forma in formas:
+        for i in range(len(formas)):
+            forma, owner, normal = formas[i], owners[i], normas[i]
             positions = []
             for ponto in forma.allPontos:
                 positions.append((
                     int((1-ponto.x)*(self.__framebuffer.width-1)),
-                    int((1-ponto.y)*(self.__framebuffer.height-1)),
+                    int((ponto.y)*(self.__framebuffer.height-1)),
                     ponto.z
                     ))
             # [print(i.x,i.y,i.z) for i in forma.allPontos]
@@ -85,9 +87,12 @@ class Canvas(tk.Canvas):
                 self.__framebuffer.esboçar_pixel(cx,cy, cz, self.hex2tuple(cor))
 
             elif isinstance(forma, Polígono3D):
-                outline = forma.contorno or ""
-                fill    = forma.enchimento or ""
-                self.__framebuffer.esboçar_poligono_com_z(positions, self.hex2tuple(fill))
+                prod_esc = normal.x * 0 + normal.y * 1 + normal.z * 0
+                mat = Material()
+                mat.update({Phong.LIGHTS:1, Phong.LIGHT_ANGLES:[prod_esc], Phong.LIGHT_INTENSITIES:[(0.4,0.4,0.4)]})
+                owner.malhaPura.shader.applyAll(mat)
+                cor = (max(0,min(255,mat[Material.RED])), max(0,min(255,mat[Material.GREEN])), max(0,min(255,mat[Material.BLUE])))
+                self.__framebuffer.esboçar_poligono_com_z(positions, cor)
 
             elif isinstance(forma, Linha3D):
                 self.__framebuffer.esboçar_linha(positions[0][0], positions[0][1], positions[0][2], positions[1][0], positions[1][1], positions[1][2], self.hex2tuple(cor)) # TODO: ta feio isso aq. dar suporte a multilinha

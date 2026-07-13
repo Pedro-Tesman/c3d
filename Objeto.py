@@ -39,7 +39,7 @@ class Objeto():
                         vertice.x, vertice.y, vertice.z = nvertice.x, nvertice.y, nvertice.z
             return sup
 
-        nmalha = Malha([])
+        nmalha = Malha([], self.malhaPura.shader)
 
         for forma in self.__malha.formas:
             forma_ = copy.deepcopy(forma)

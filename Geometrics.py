@@ -606,6 +606,16 @@ class Bezier3D(Curva3D):
         for i in range(0, len(pontos) - 3, 3):
             p0 = pontos[i]
             p1 = pontos[i + 1]
+
+            direcao_luz = self._vetor_para_luz(ponto)
+            difuso = (0.0, 0.0, 0.0)
+            if direcao_luz is not None:
+                ndotl = max(0.0, data[LIGHT_ANGLES][i])
+                difuso = (
+                    self.material.kd[0] * data[LIGHT_INTENSITIES][i][0] * ndotl,
+                    self.material.kd[1] * data[LIGHT_INTENSITIES][i][1] * ndotl,
+                    self.material.kd[2] * data[LIGHT_INTENSITIES][i][2] * ndotl
+                )
             p2 = pontos[i + 2]
             p3 = pontos[i + 3]
             
@@ -753,6 +763,39 @@ class Polígono3D(Forma3D):
         for ponto in pontos: 
             if type(ponto) != Ponto3D: raise TypeError("pontos contém valores não-Ponto3Ds")
         self.__vértices = list(pontos)
+
+    def calcular_normal(self) -> Ponto3D:
+        """ Calcula a normal de um polígono a partir de seus vértices. """
+        n = len(self.vértices)
+        if n < 3: return None # Não há normal (é degenerado)
+
+        for i in range(n - 2):
+            for j in range(i + 1, n - 1):
+                for k in range(j + 1, n):
+                    normal = self._calcular_normal_triangulo(self.vértices[i], self.vértices[j], self.vértices[k])
+                    if normal is not None:
+                        return normal
+
+        return None # Não há normal (é degenerado)
+
+    @staticmethod
+    def _calcular_normal_triangulo(a:Ponto3D, b:Ponto3D, c:Ponto3D):
+        """Calcula a normal de um triângulo usando produto vetorial."""
+        # Vetores
+        u = (b.x - a.x, b.y - a.y, b.z - a.z)
+        v = (c.x - a.x, c.y - a.y, c.z - a.z)
+
+        # Produto vetorial
+        nx = u[1] * v[2] - u[2] * v[1]
+        ny = u[2] * v[0] - u[0] * v[2]
+        nz = u[0] * v[1] - u[1] * v[0]
+
+        # Verifica degeneração
+        comprimento = (nx**2 + ny**2 + nz**2)**0.5
+        if comprimento < 1e-10:
+            return None
+
+        return Ponto3D(nx / comprimento, ny / comprimento, nz / comprimento)
 
     @staticmethod
     def estáEmÁrea(forma, ponto:Ponto3D):

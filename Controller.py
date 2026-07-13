@@ -80,8 +80,8 @@ class EngineController:
 
     def nextFrame(self):
         self.c.delete(*self.c.find_all())
-        formas, owners = self.r.worldToScreenRender()
-        self.c.drawn(formas, owners)
+        formas, normas, owners = self.r.worldToScreenRender()
+        self.c.drawn(formas, normas, owners)
         if not formas:
             print("Nenhum objeto no campo de visão")
 

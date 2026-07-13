@@ -1,18 +1,28 @@
 from Geometrics import *
-
+from Material import *
 class Malha():
     """ Fundamentalmente, uma lista de formas compondo o formato de um objeto """
-    def __init__(self, formas:list[Forma3D]): 
+    def __init__(self, formas:list[Forma3D], shaders:ShaderList=None): 
         if type(formas) != list: raise TypeError()
         for forma in formas: 
             if type(formas) is Forma3D: 
                 raise TypeError
 
         self.__formas = formas
+        self.__shaders = [] # shaders individuais TODO
+        self.__shader = shaders  # shader a ser aplicado na malha inteira
 
     @property
     def formas(self):
         return self.__formas
+
+    @property
+    def shader(self):
+        return self.__shader
+
+    @shader.setter
+    def shader(self, other):
+        self.__shader = other
 
 class Superficie3D(Malha):
     def __init__(self, *matrizes, gpoints, contorno=None, enchimento=None):        

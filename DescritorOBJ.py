@@ -5,7 +5,7 @@ from Geometrics import Ponto3D, Ponto2D, Linha3D, Polígono3D, Forma3D
 from Malha import Malha, Superficie3D, SBezier3D, SBSpline3D
 from Objeto import Objeto
 from Espaço import Espaço
-
+from Material import ShaderList, Phong, Material
 class DescritorOBJ:
     """
     Classe para ler/escrever arquivos no formato Wavefront .obj.
@@ -179,6 +179,11 @@ class DescritorOBJ:
                         p = pontos[idx - 1]
                         p.contorno = "#000000"
                         objeto.malhaPura.formas.append(p)
+
+        # Gera um shader padrão para os objetos, já que não foi implementado descritor para
+        # arquivos de material (.mtl). Será um Phong amarelo básico
+        for objeto in objetos:
+            objeto.malhaPura.shader = ShaderList([Phong((0.6, 0.6, 0.1),(0, 0, 0),(0.1, 0.1, 0.1))])
 
         # Garante que as superfícies do último objeto sejam criadas
         _flush_superficies()
