@@ -183,7 +183,7 @@ class DescritorOBJ:
         # Gera um shader padrão para os objetos, já que não foi implementado descritor para
         # arquivos de material (.mtl). Será um Phong amarelo básico
         for objeto in objetos:
-            objeto.malhaPura.shader = ShaderList([Phong((0.6, 0.6, 0.1),(0, 0, 0),(0.1, 0.1, 0.1))])
+            objeto.malhaPura.shader = ShaderList([Phong((0.5, 0.5, 0.05),(0.1, 0.1, 0.1),(0.05, 0.05, 0))])
 
         # Garante que as superfícies do último objeto sejam criadas
         _flush_superficies()

@@ -8,7 +8,7 @@ quadrado_impossivel = Malha([Polígono3D(
             Ponto3D(-2,2, 0),
             Ponto3D(2,2, 0),
             Ponto3D(2,-2, 0),
-            )],ShaderList([Phong((0.2,0.2,0.2),(0.3,0.3,0.3),(0.1,0.1,0.1))]))
+            )],ShaderList([Phong((0.5,0.5,0.5),(0,0,0),(0.1,0.1,0.1))]))
 
 quase_pentagono = Malha([Polígono3D(
             Ponto3D(-1,-1, 0),
@@ -17,7 +17,7 @@ quase_pentagono = Malha([Polígono3D(
             Ponto3D(2,2, 0),
             Ponto3D(1,-1, 0),
             enchimento="#FFFF00"
-            )],ShaderList([Phong((0.2,0.2,0.2),(0.3,0.3,0.3),(0.1,0.1,0.1))]))
+            )],ShaderList([Phong((0.5,0.5,0.5),(0,0,0),(0.1,0.1,0.1))]))
 
 # triangulo_isoceles = Malha([Polígono3D(
 #             Ponto3D(-1, 0, 0),

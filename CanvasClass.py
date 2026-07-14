@@ -5,6 +5,7 @@ from typing import *
 from math import inf
 from Style import *
 from Material import *
+from Luz import *
 
 from PIL import Image, ImageTk
 
@@ -55,24 +56,23 @@ class Canvas(tk.Canvas):
         self.create_text(m + 4, self.__height - m - 6, text="(-1,-1)", anchor=tk.SW, **lbl_style)
         self.create_text(self.__width - m - 4, self.__height - m - 6, text="(+1,-1)", anchor=tk.SE, **lbl_style)
 
-    def drawn(self, formas, owners, normas) -> None:
+    def drawn(self, formas, owners, normas, vectors, pos) -> None:
         self._draw_viewport_border()
         if owners is None:
             owners = [None] * len(formas) if formas else []
         self._last_formas = formas if formas else []
         self._last_owners = owners
-        if formas:
-            self.draw(formas, owners, normas)
-            self._draw_selection()
+        self.draw(formas, owners, normas, vectors, pos)
+        self._draw_selection()
 
-    def draw(self, formas:list, owners, normas) -> None:
+    def draw(self, formas:list, owners, normas, vectors, pos) -> None:
         if not isinstance(formas, list):
             raise TypeError("Formas não é uma lista")
 
         self.__framebuffer.limpar()
 
         for i in range(len(formas)):
-            forma, owner, normal = formas[i], owners[i], normas[i]
+            forma, owner, normal, vector = formas[i], owners[i], normas[i], vectors
             positions = []
             for ponto in forma.allPontos:
                 positions.append((
@@ -87,9 +87,14 @@ class Canvas(tk.Canvas):
                 self.__framebuffer.esboçar_pixel(cx,cy, cz, self.hex2tuple(cor))
 
             elif isinstance(forma, Polígono3D):
-                prod_esc = normal.x * 0 + normal.y * 1 + normal.z * 0
                 mat = Material()
-                mat.update({Phong.LIGHTS:1, Phong.LIGHT_ANGLES:[prod_esc], Phong.LIGHT_INTENSITIES:[(0.4,0.4,0.4)]})
+                mat.update({
+                    Phong.LIGHTS:len(luzes), 
+                    Phong.LIGHT_ANGLES:[luz.dir for luz in luzes], 
+                    Phong.FACE_NORMAL:(normal.x,normal.y,normal.z), 
+                    Phong.LIGHT_INTENSITIES:[(0.4,0.4,0.4)], 
+                    Phong.RECEPTOR_RELATIVE_POSITION:vector})
+
                 owner.malhaPura.shader.applyAll(mat)
                 cor = (max(0,min(255,mat[Material.RED])), max(0,min(255,mat[Material.GREEN])), max(0,min(255,mat[Material.BLUE])))
                 self.__framebuffer.esboçar_poligono_com_z(positions, cor)

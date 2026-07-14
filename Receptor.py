@@ -80,11 +80,13 @@ class Receptor():
                 elif isinstance(forma, Polígono3D):
                     self._processar_poligono(forma, obj, formas2D)
 
-        formas  = [f for f, _, _ in formas2D]
-        owners  = [o for _, o, _ in formas2D]
-        normas  = [n for _, _, n in formas2D]
+        formas  = [f for f, _, _, _, _ in formas2D]
+        owners  = [o for _, o, _, _, _ in formas2D]
+        normas  = [n for _, _, n, _, _ in formas2D]
+        relpos  = [r for _, _, _, r, _ in formas2D]
+        pos     = [p for _, _, _, _, p in formas2D]
 
-        return formas, owners, normas
+        return formas, owners, normas, relpos, pos
 
     def _para_ppc(self, ponto: Ponto3D) -> tuple[Ponto3D, float]:
         """Converte ponto do mundo para PPC (coordenadas -1 a 1) e retorna Ponto3D(POnto2D, distância).
@@ -136,7 +138,8 @@ class Receptor():
         # Clipping em PPC
         if self._clip_ponto_ppc(ponto_ppc):
             ponto_view = self._ppc_para_viewport(ponto_ppc)
-            formas2D.append((ponto_view, obj, None))
+            relcam = self.pos - forma.allPontos[0]
+            formas2D.append((ponto_view, obj, None, (relcam.x, relcam.y, relcam.z), (ponto_view.x, ponto_view.y, ponto_view.z)))
 
     def _processar_linha(self, forma: Linha3D, obj, formas2D):
         pontos_ppc = []
@@ -152,6 +155,7 @@ class Receptor():
             clip_result = self.clipStrategyReta.clip(
                 pontos_ppc[i], pontos_ppc[i+1]
             )
+
             if clip_result:
                 p1_ppc, p2_ppc = clip_result
                 p1_view = self._ppc_para_viewport(p1_ppc)
@@ -159,7 +163,9 @@ class Receptor():
 
                 linha2d = Linha3D(p1_view, p2_view, contorno=forma.contorno, grossura_linha=forma.grossura_linha)
 
-                formas2D.append((linha2d, obj, None))
+                midpos = (p1_view + p2_view)/2
+                relcam = self.pos - forma.allPontos[0]
+                formas2D.append((linha2d, obj, None, (relcam.x, relcam.y, relcam.z), midpos))
 
     def _processar_poligono(self, forma: Polígono3D, obj, formas2D):
         pontos_ppc = []
@@ -174,7 +180,12 @@ class Receptor():
         if clip_result:
             pontos_view = [self._ppc_para_viewport(p) for p in clip_result]
             poli2d = Polígono3D(*pontos_view, contorno=forma.contorno, enchimento=forma.enchimento, grossura_linha=forma.grossura_linha)
-            formas2D.append((poli2d, obj, forma.calcular_normal()))
+            
+            midpos = Ponto3D.zero()
+            for pos in pontos_view: midpos = midpos + pos
+            midpos/len(pontos_view)
+            relcam = self.pos - forma.allPontos[0]
+            formas2D.append((poli2d, obj, forma.calcular_normal(), (relcam.x, relcam.y, relcam.z), (midpos.x,midpos.y,midpos.z)))
 
     def _clip_ponto_ppc(self, ponto_ppc: Ponto3D) -> bool:
         """Clipping de ponto em PPC (janela -1 a 1)"""

@@ -126,3 +126,8 @@ def normal(self, u: float, v: float) -> Ponto3D:
         normal.z /= mag
     
     return normal
+
+def normalizar(x,y,z):
+    mag=math.sqrt(x*x + y*y + z*z)
+    if mag == 0: return 0
+    return x/mag,y/mag,z/mag
